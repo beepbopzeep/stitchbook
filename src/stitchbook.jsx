@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import * as XLSX from "xlsx";
-import { Tag, Plus, Trash2, Pencil, Upload, Download, Barcode, Package, Receipt, BarChart3, X } from "lucide-react";
+import { Tag, Plus, Trash2, Pencil, Upload, Download, Barcode, Package, Receipt, BarChart3, X, Search } from "lucide-react";
 
 const EMPTY_ITEM = { sku: "", category: "", type: "", cloth: "", color: "", border: "", print: "", sellingPrice: "", costPrice: "", quantity: "", size: "", lot: "" };
 const inputCls = "w-full border border-stone-300 px-2 py-1.5 text-sm focus:outline-none focus:border-indigo-900 bg-white";
@@ -50,11 +50,15 @@ async function readLegacyData(key) {
 }
 
 function fmt(n) {
-  return `\u20b9${Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
+  return `₹${Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
 }
 
 function itemLabel(item) {
   return [item.type, item.cloth, item.category].filter(Boolean).join(" · ") || item.sku;
+}
+
+function uniqueFieldValues(list, key) {
+  return Array.from(new Set(list.map((item) => String(item[key] || "").trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b));
 }
 
 function generateSku(type, list) {
@@ -120,6 +124,15 @@ export default function Stitchbook() {
   const [scanInput, setScanInput] = useState("");
   const [scanError, setScanError] = useState("");
   const [analyticsEventFilter, setAnalyticsEventFilter] = useState("all");
+  const [stockSearch, setStockSearch] = useState("");
+  const [stockCategory, setStockCategory] = useState("");
+  const [stockType, setStockType] = useState("");
+  const [stockCloth, setStockCloth] = useState("");
+  const [stockColor, setStockColor] = useState("");
+  const [stockBorder, setStockBorder] = useState("");
+  const [stockPrint, setStockPrint] = useState("");
+  const [stockSize, setStockSize] = useState("");
+  const [stockLot, setStockLot] = useState("");
   const [toast, setToast] = useState(null);
   const scanRef = useRef(null);
   const toastTimer = useRef(null);
@@ -175,7 +188,7 @@ export default function Stitchbook() {
     try {
       await writeOfflineData("sales", next);
     } catch {
-      showToast("Could not save the sale \u2014 note it down as backup", "error");
+      showToast("Could not save the sale — note it down as backup", "error");
     }
   }
 
@@ -230,7 +243,7 @@ export default function Stitchbook() {
     } else {
       const sku = cleanSku || generateSku(newItem.type, inventory);
       if (inventory.some((i) => i.sku === sku)) {
-        showToast("That SKU already exists \u2014 use a different one", "error");
+        showToast("That SKU already exists — use a different one", "error");
         return;
       }
       const item = {
@@ -258,6 +271,15 @@ export default function Stitchbook() {
   function handleDeleteItem(sku) {
     if (!window.confirm("Remove this item from inventory? Past sales records won't be affected.")) return;
     persistInventory(inventory.filter((i) => i.sku !== sku));
+  }
+
+  function handleDeleteStock() {
+    if (inventory.length === 0) return;
+    if (!window.confirm("Delete all current stock? Past sales records won't be affected. This cannot be undone.")) return;
+    persistInventory([]);
+    setCart([]);
+    cancelEdit();
+    showToast("All stock deleted", "success");
   }
 
   async function handleImportFile(e) {
@@ -309,7 +331,7 @@ export default function Stitchbook() {
       persistInventory(working);
       showToast(`Imported: ${added} new, ${updated} updated`, "success");
     } catch {
-      showToast("Could not read that file \u2014 check it matches the template", "error");
+      showToast("Could not read that file — check it matches the template", "error");
     }
     e.target.value = "";
   }
@@ -453,7 +475,7 @@ export default function Stitchbook() {
     persistSales([...sales, ...newSales]);
     const total = cartTotal;
     setCart([]);
-    showToast(`Sale recorded \u2014 ${fmt(total)}`, "success");
+    showToast(`Sale recorded — ${fmt(total)}`, "success");
   }
 
   function undoCompletedSale(saleKey) {
@@ -507,6 +529,50 @@ export default function Stitchbook() {
     showToast("All data cleared", "success");
   }
 
+  function clearStockFilters() {
+    setStockSearch("");
+    setStockCategory("");
+    setStockType("");
+    setStockCloth("");
+    setStockColor("");
+    setStockBorder("");
+    setStockPrint("");
+    setStockSize("");
+    setStockLot("");
+  }
+
+  const stockCategoryOptions = useMemo(() => uniqueFieldValues(inventory, "category"), [inventory]);
+  const stockTypeOptions = useMemo(() => uniqueFieldValues(inventory, "type"), [inventory]);
+  const stockClothOptions = useMemo(() => uniqueFieldValues(inventory, "cloth"), [inventory]);
+  const stockColorOptions = useMemo(() => uniqueFieldValues(inventory, "color"), [inventory]);
+  const stockBorderOptions = useMemo(() => uniqueFieldValues(inventory, "border"), [inventory]);
+  const stockPrintOptions = useMemo(() => uniqueFieldValues(inventory, "print"), [inventory]);
+  const stockSizeOptions = useMemo(() => uniqueFieldValues(inventory, "size"), [inventory]);
+  const stockLotOptions = useMemo(() => uniqueFieldValues(inventory, "lot"), [inventory]);
+
+  const hasStockFilters = Boolean(
+    stockSearch.trim() || stockCategory || stockType || stockCloth || stockColor || stockBorder || stockPrint || stockSize || stockLot
+  );
+
+  const filteredInventory = useMemo(() => {
+    const q = stockSearch.trim().toLowerCase();
+    return inventory.filter((item) => {
+      if (stockCategory && item.category !== stockCategory) return false;
+      if (stockType && item.type !== stockType) return false;
+      if (stockCloth && item.cloth !== stockCloth) return false;
+      if (stockColor && item.color !== stockColor) return false;
+      if (stockBorder && item.border !== stockBorder) return false;
+      if (stockPrint && item.print !== stockPrint) return false;
+      if (stockSize && item.size !== stockSize) return false;
+      if (stockLot && item.lot !== stockLot) return false;
+      if (!q) return true;
+      const haystack = [item.sku, item.name, item.category, item.type, item.cloth, item.color, item.border, item.print, item.size, item.lot]
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [inventory, stockSearch, stockCategory, stockType, stockCloth, stockColor, stockBorder, stockPrint, stockSize, stockLot]);
+
   const events = useMemo(() => Array.from(new Set(sales.map((s) => s.event))), [sales]);
   const filteredSales = useMemo(
     () => (analyticsEventFilter === "all" ? sales : sales.filter((s) => s.event === analyticsEventFilter)),
@@ -542,7 +608,7 @@ export default function Stitchbook() {
   const byBorder = useMemo(() => aggregateBy("border"), [aggregateBy]);
 
   if (!loaded) {
-    return <div className="min-h-screen flex items-center justify-center bg-stone-50 text-stone-500 text-sm">Loading your stall data\u2026</div>;
+    return <div className="min-h-screen flex items-center justify-center bg-stone-50 text-stone-500 text-sm">Loading your stall data…</div>;
   }
 
   return (
@@ -581,12 +647,12 @@ export default function Stitchbook() {
         {activeTab === "inventory" && (
           <div className="space-y-6">
             <form onSubmit={handleSubmitItem} className="bg-white border border-stone-200 border-t-4 border-t-amber-500 p-4 sm:p-6">
-              <h2 className="text-lg font-semibold mb-4" style={serif}>{editingSku ? `Edit item \u2014 ${editingSku}` : "Add an item"}</h2>
+              <h2 className="text-lg font-semibold mb-4" style={serif}>{editingSku ? `Edit item — ${editingSku}` : "Add an item"}</h2>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <Field label="SKU (optional)"><input value={newItem.sku} onChange={(e) => handleFormChange("sku", e.target.value)} placeholder="auto-generated" className={inputCls} /></Field>
                 <Field label="Category"><input value={newItem.category} onChange={(e) => handleFormChange("category", e.target.value)} placeholder="Women, Men…" className={inputCls} /></Field>
                 <Field label="Type">
-                  <input value={newItem.type} onChange={(e) => handleFormChange("type", e.target.value)} placeholder="Kurta, Saree\u2026" list="type-options" className={inputCls} />
+                  <input value={newItem.type} onChange={(e) => handleFormChange("type", e.target.value)} placeholder="Kurta, Saree…" list="type-options" className={inputCls} />
                 </Field>
                 <Field label="Cloth"><input value={newItem.cloth} onChange={(e) => handleFormChange("cloth", e.target.value)} placeholder="Cotton, Silk…" className={inputCls} /></Field>
                 <Field label="Colour"><input value={newItem.color} onChange={(e) => handleFormChange("color", e.target.value)} className={inputCls} /></Field>
@@ -616,17 +682,66 @@ export default function Stitchbook() {
 
             <div className="bg-white border border-stone-200 p-4 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-                <h2 className="text-lg font-semibold" style={serif}>Current stock ({inventory.length})</h2>
+                <h2 className="text-lg font-semibold" style={serif}>
+                  Current stock ({hasStockFilters ? `${filteredInventory.length} of ${inventory.length}` : inventory.length})
+                </h2>
                 <div className="flex flex-wrap gap-2">
                   <button onClick={downloadTemplate} className="text-xs font-medium text-stone-600 border border-stone-300 px-3 py-1.5 hover:bg-stone-100">Download Excel template</button>
                   <button onClick={() => fileRef.current && fileRef.current.click()} className="flex items-center gap-1.5 text-xs font-medium text-stone-600 border border-stone-300 px-3 py-1.5 hover:bg-stone-100"><Upload className="w-3.5 h-3.5" />Import Excel</button>
                   <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" onChange={handleImportFile} className="hidden" />
                   <button onClick={exportInventory} disabled={inventory.length === 0} className="flex items-center gap-1.5 text-xs font-medium text-stone-600 border border-stone-300 px-3 py-1.5 hover:bg-stone-100 disabled:opacity-40"><Download className="w-3.5 h-3.5" />Export Excel</button>
+                  <button onClick={handleDeleteStock} disabled={inventory.length === 0} className="flex items-center gap-1.5 text-xs font-medium text-rose-700 border border-rose-300 px-3 py-1.5 hover:bg-rose-50 disabled:opacity-40"><Trash2 className="w-3.5 h-3.5" />Delete stock</button>
                 </div>
               </div>
 
+              {inventory.length > 0 && (
+                <div className="space-y-3 mb-4">
+                  <div className="relative">
+                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400 pointer-events-none" />
+                    <input
+                      value={stockSearch}
+                      onChange={(e) => setStockSearch(e.target.value)}
+                      placeholder="Search by SKU, name, category, colour, size…"
+                      className={`${inputCls} pl-8 pr-8`}
+                    />
+                    {stockSearch && (
+                      <button type="button" onClick={() => setStockSearch("")} className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-stone-400 hover:text-stone-700" aria-label="Clear search">
+                        <X className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {[
+                      { label: "Category", value: stockCategory, set: setStockCategory, options: stockCategoryOptions, all: "All categories" },
+                      { label: "Type", value: stockType, set: setStockType, options: stockTypeOptions, all: "All types" },
+                      { label: "Cloth", value: stockCloth, set: setStockCloth, options: stockClothOptions, all: "All cloth" },
+                      { label: "Colour", value: stockColor, set: setStockColor, options: stockColorOptions, all: "All colours" },
+                      { label: "Border", value: stockBorder, set: setStockBorder, options: stockBorderOptions, all: "All borders" },
+                      { label: "Print", value: stockPrint, set: setStockPrint, options: stockPrintOptions, all: "All prints" },
+                      { label: "Size", value: stockSize, set: setStockSize, options: stockSizeOptions, all: "All sizes" },
+                      { label: "Lot", value: stockLot, set: setStockLot, options: stockLotOptions, all: "All lots" },
+                    ].map((filter) => (
+                      <label key={filter.label} className="block">
+                        <span className="block text-xs text-stone-500 mb-1">{filter.label}</span>
+                        <select value={filter.value} onChange={(e) => filter.set(e.target.value)} className={inputCls}>
+                          <option value="">{filter.all}</option>
+                          {filter.options.map((option) => (
+                            <option key={option} value={option}>{option}</option>
+                          ))}
+                        </select>
+                      </label>
+                    ))}
+                  </div>
+                  {hasStockFilters && (
+                    <button type="button" onClick={clearStockFilters} className="text-xs font-medium text-stone-600 hover:text-indigo-900">Clear filters</button>
+                  )}
+                </div>
+              )}
+
               {inventory.length === 0 ? (
-                <p className="text-sm text-stone-500 py-8 text-center">No items yet \u2014 add your first item above, or import your Excel sheet.</p>
+                <p className="text-sm text-stone-500 py-8 text-center">No items yet — add your first item above, or import your Excel sheet.</p>
+              ) : filteredInventory.length === 0 ? (
+                <p className="text-sm text-stone-500 py-8 text-center">No items match your search. Try a different term or clear the filters.</p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
@@ -648,7 +763,7 @@ export default function Stitchbook() {
                       </tr>
                     </thead>
                     <tbody>
-                      {inventory.map((i) => (
+                      {filteredInventory.map((i) => (
                         <tr key={i.sku} className="border-b border-stone-100">
                           <td className="py-2 pr-3 font-mono text-xs text-stone-500">{i.sku}</td>
                           <td className="py-2 pr-3">{i.category}</td>
@@ -675,7 +790,7 @@ export default function Stitchbook() {
             </div>
 
             <p className="text-xs text-stone-400 text-center max-w-2xl mx-auto">
-              Print each SKU as a QR code or barcode label using your label printer's own app, and stick it on the garment tag. Any USB or Bluetooth scanner works here \u2014 it just "types" the SKU into the scan box on the Bill a sale tab, so no special integration is needed.
+              Print each SKU as a QR code or barcode label using your label printer's own app, and stick it on the garment tag. Any USB or Bluetooth scanner works here — it just "types" the SKU into the scan box on the Bill a sale tab, so no special integration is needed.
             </p>
             <div className="text-center">
               <button onClick={handleResetAll} className="text-xs text-stone-400 hover:text-rose-600 underline">Reset all data</button>
@@ -708,7 +823,7 @@ export default function Stitchbook() {
                   />
                 </div>
                 {scanError && <p className="text-xs text-rose-600 mt-2">{scanError}</p>}
-                {inventory.length === 0 && <p className="text-xs text-stone-400 mt-3">Add items in the Inventory tab first \u2014 there's nothing to sell yet.</p>}
+                {inventory.length === 0 && <p className="text-xs text-stone-400 mt-3">Add items in the Inventory tab first — there's nothing to sell yet.</p>}
               </div>
             </div>
 
@@ -723,10 +838,10 @@ export default function Stitchbook() {
                       <div key={c.sku} className="flex items-start justify-between gap-2 text-sm border-b border-stone-100 pb-2">
                         <div>
                           <p className="font-medium">{c.name}</p>
-                          <p className="text-xs text-stone-500">{[c.color, c.border, c.size].filter(Boolean).join(" \u00b7 ")}</p>
+                          <p className="text-xs text-stone-500">{[c.color, c.border, c.size].filter(Boolean).join(" · ")}</p>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
-                          <button onClick={() => adjustCartQty(c.sku, -1)} className="w-6 h-6 border border-stone-300 text-stone-600">\u2212</button>
+                          <button onClick={() => adjustCartQty(c.sku, -1)} className="w-6 h-6 border border-stone-300 text-stone-600">−</button>
                           <span className="w-5 text-center">{c.qty}</span>
                           <button onClick={() => adjustCartQty(c.sku, 1)} className="w-6 h-6 border border-stone-300 text-stone-600">+</button>
                           <span className="w-16 text-right">{fmt(c.unitPrice * c.qty)}</span>
@@ -759,7 +874,7 @@ export default function Stitchbook() {
             </div>
 
             {filteredSales.length === 0 ? (
-              <div className="bg-white border border-stone-200 p-10 text-center text-sm text-stone-500">No sales recorded yet \u2014 completed sales will show up here.</div>
+              <div className="bg-white border border-stone-200 p-10 text-center text-sm text-stone-500">No sales recorded yet — completed sales will show up here.</div>
             ) : (
               <>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
