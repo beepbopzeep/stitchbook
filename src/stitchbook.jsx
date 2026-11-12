@@ -292,7 +292,6 @@ export default function Stitchbook() {
       const rows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
       let working = [...inventory];
       let added = 0;
-      let updated = 0;
       const get = (row, names) => {
         for (const n of names) {
           const key = Object.keys(row).find((k) => k.trim().toLowerCase() === n);
@@ -302,34 +301,41 @@ export default function Stitchbook() {
       };
       rows.forEach((row) => {
         const type = String(get(row, ["type"]) || "").trim();
+        const category = String(get(row, ["category"]) || "").trim();
+        const cloth = String(get(row, ["cloth", "fabric"]) || "").trim();
+        const color = String(get(row, ["colour", "color"]) || "").trim();
+        const border = String(get(row, ["border", "pattern", "design"]) || "").trim();
+        const print = String(get(row, ["print"]) || "").trim();
+        const size = String(get(row, ["size"]) || "").trim();
+        const lot = String(get(row, ["lot", "lot number"]) || "").trim();
+        const named = String(get(row, ["name", "item", "item name"]) || "").trim();
+        const costPrice = Number(get(row, ["cost price", "costprice", "cost"]) || 0);
+        const sellingPrice = Number(get(row, ["selling price", "sellingprice", "price", "mrp"]) || 0);
+        const quantity = Number(get(row, ["quantity", "qty", "stock"]) || 0);
         let sku = String(get(row, ["sku"]) || "").trim();
-        if (!sku) sku = generateSku(type, working);
+        const isEmptyRow = !type && !category && !cloth && !color && !border && !print && !size && !lot && !named && !sku && !costPrice && !sellingPrice && !quantity;
+        if (isEmptyRow) return;
+        if (!sku || working.some((i) => i.sku === sku)) sku = generateSku(type, working);
         const item = {
           sku,
-          category: String(get(row, ["category"]) || "").trim(),
+          category,
           type,
-          cloth: String(get(row, ["cloth", "fabric"]) || "").trim(),
-          color: String(get(row, ["colour", "color"]) || "").trim(),
-          border: String(get(row, ["border", "pattern", "design"]) || "").trim(),
-          print: String(get(row, ["print"]) || "").trim(),
-          size: String(get(row, ["size"]) || "").trim(),
-          lot: String(get(row, ["lot", "lot number"]) || "").trim(),
-          costPrice: Number(get(row, ["cost price", "costprice", "cost"]) || 0),
-          sellingPrice: Number(get(row, ["selling price", "sellingprice", "price", "mrp"]) || 0),
-          quantity: Number(get(row, ["quantity", "qty", "stock"]) || 0),
+          cloth,
+          color,
+          border,
+          print,
+          size,
+          lot,
+          costPrice,
+          sellingPrice,
+          quantity,
         };
-        item.name = String(get(row, ["name", "item", "item name"]) || "").trim() || itemLabel(item);
-        const idx = working.findIndex((i) => i.sku === sku);
-        if (idx >= 0) {
-          working[idx] = { ...working[idx], ...item };
-          updated += 1;
-        } else {
-          working.push(item);
-          added += 1;
-        }
+        item.name = named || itemLabel(item);
+        working.push(item);
+        added += 1;
       });
       persistInventory(working);
-      showToast(`Imported: ${added} new, ${updated} updated`, "success");
+      showToast(added === 0 ? "No items found in that sheet" : `Added ${added} item${added === 1 ? "" : "s"} to current stock`, "success");
     } catch {
       showToast("Could not read that file — check it matches the template", "error");
     }
@@ -408,7 +414,7 @@ export default function Stitchbook() {
     const inCart = cart.find((c) => c.sku === item.sku);
     const qtyInCart = inCart ? inCart.qty : 0;
     if (qtyInCart + 1 > item.quantity) {
-      setScanError(`Only ${item.quantity} left in stock for ${item.name}`);
+      setScanError(`Only ${item.quantity} left in stock for ${[item.print, item.category, item.color].filter(Boolean).join(" · ") || item.sku}`);
       setScanInput("");
       return;
     }
@@ -431,7 +437,7 @@ export default function Stitchbook() {
       return;
     }
     if (nextQty > invItem.quantity) {
-      setScanError(`Only ${invItem.quantity} left in stock for ${invItem.name}`);
+      setScanError(`Only ${invItem.quantity} left in stock for ${[invItem.print, invItem.category, invItem.color].filter(Boolean).join(" · ") || invItem.sku}`);
       return;
     }
     setCart(cart.map((c) => (c.sku === sku ? { ...c, qty: nextQty } : c)));
@@ -603,9 +609,12 @@ export default function Stitchbook() {
     return Object.values(map).sort((a, b) => b.revenue - a.revenue);
   }, [filteredSales]);
 
+  const byCategory = useMemo(() => aggregateBy("category"), [aggregateBy]);
   const byType = useMemo(() => aggregateBy("type"), [aggregateBy]);
+  const byCloth = useMemo(() => aggregateBy("cloth"), [aggregateBy]);
   const byColor = useMemo(() => aggregateBy("color"), [aggregateBy]);
   const byBorder = useMemo(() => aggregateBy("border"), [aggregateBy]);
+  const byPrint = useMemo(() => aggregateBy("print"), [aggregateBy]);
 
   if (!loaded) {
     return <div className="min-h-screen flex items-center justify-center bg-stone-50 text-stone-500 text-sm">Loading your stall data…</div>;
@@ -687,7 +696,7 @@ export default function Stitchbook() {
                 </h2>
                 <div className="flex flex-wrap gap-2">
                   <button onClick={downloadTemplate} className="text-xs font-medium text-stone-600 border border-stone-300 px-3 py-1.5 hover:bg-stone-100">Download Excel template</button>
-                  <button onClick={() => fileRef.current && fileRef.current.click()} className="flex items-center gap-1.5 text-xs font-medium text-stone-600 border border-stone-300 px-3 py-1.5 hover:bg-stone-100"><Upload className="w-3.5 h-3.5" />Import Excel</button>
+                  <button onClick={() => fileRef.current && fileRef.current.click()} className="flex items-center gap-1.5 text-xs font-medium text-stone-600 border border-stone-300 px-3 py-1.5 hover:bg-stone-100"><Upload className="w-3.5 h-3.5" />Add Excel to stock</button>
                   <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" onChange={handleImportFile} className="hidden" />
                   <button onClick={exportInventory} disabled={inventory.length === 0} className="flex items-center gap-1.5 text-xs font-medium text-stone-600 border border-stone-300 px-3 py-1.5 hover:bg-stone-100 disabled:opacity-40"><Download className="w-3.5 h-3.5" />Export Excel</button>
                   <button onClick={handleDeleteStock} disabled={inventory.length === 0} className="flex items-center gap-1.5 text-xs font-medium text-rose-700 border border-rose-300 px-3 py-1.5 hover:bg-rose-50 disabled:opacity-40"><Trash2 className="w-3.5 h-3.5" />Delete stock</button>
@@ -837,8 +846,8 @@ export default function Stitchbook() {
                     {cart.map((c) => (
                       <div key={c.sku} className="flex items-start justify-between gap-2 text-sm border-b border-stone-100 pb-2">
                         <div>
-                          <p className="font-medium">{c.name}</p>
-                          <p className="text-xs text-stone-500">{[c.color, c.border, c.size].filter(Boolean).join(" · ")}</p>
+                          <p className="font-medium">{[c.print, c.category].filter(Boolean).join(" · ") || c.sku}</p>
+                          <p className="text-xs text-stone-500">{[c.color, c.type, c.size].filter(Boolean).join(" · ")}</p>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           <button onClick={() => adjustCartQty(c.sku, -1)} className="w-6 h-6 border border-stone-300 text-stone-600">−</button>
@@ -885,6 +894,15 @@ export default function Stitchbook() {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <ChartCard title="Revenue by category">
+                    <BarChart data={byCategory} margin={{ top: 5, right: 10, left: -10, bottom: 5 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
+                      <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                      <YAxis tick={{ fontSize: 11 }} />
+                      <Tooltip formatter={(v) => fmt(v)} />
+                      <Bar dataKey="revenue" fill="#d97706" />
+                    </BarChart>
+                  </ChartCard>
                   <ChartCard title="Revenue by type">
                     <BarChart data={byType} margin={{ top: 5, right: 10, left: -10, bottom: 5 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
@@ -892,6 +910,15 @@ export default function Stitchbook() {
                       <YAxis tick={{ fontSize: 11 }} />
                       <Tooltip formatter={(v) => fmt(v)} />
                       <Bar dataKey="revenue" fill="#d97706" />
+                    </BarChart>
+                  </ChartCard>
+                  <ChartCard title="Units sold by cloth">
+                    <BarChart data={byCloth} margin={{ top: 5, right: 10, left: -10, bottom: 5 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
+                      <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                      <YAxis tick={{ fontSize: 11 }} />
+                      <Tooltip />
+                      <Bar dataKey="units" fill="#1e3a5f" />
                     </BarChart>
                   </ChartCard>
                   <ChartCard title="Units sold by colour">
@@ -912,8 +939,98 @@ export default function Stitchbook() {
                       <Bar dataKey="units" fill="#0f766e" />
                     </BarChart>
                   </ChartCard>
+                  <ChartCard title="Units sold by print">
+                    <BarChart data={byPrint} margin={{ top: 5, right: 10, left: -10, bottom: 5 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
+                      <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                      <YAxis tick={{ fontSize: 11 }} />
+                      <Tooltip />
+                      <Bar dataKey="units" fill="#0f766e" />
+                    </BarChart>
+                  </ChartCard>
+                  <ChartCard title="Profit by category">
+                    <BarChart data={byCategory} margin={{ top: 5, right: 10, left: -10, bottom: 5 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
+                      <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                      <YAxis tick={{ fontSize: 11 }} />
+                      <Tooltip formatter={(v) => fmt(v)} />
+                      <Bar dataKey="profit" fill="#15803d" />
+                    </BarChart>
+                  </ChartCard>
                   <ChartCard title="Profit by type">
                     <BarChart data={byType} margin={{ top: 5, right: 10, left: -10, bottom: 5 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
+                      <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                      <YAxis tick={{ fontSize: 11 }} />
+                      <Tooltip formatter={(v) => fmt(v)} />
+                      <Bar dataKey="profit" fill="#15803d" />
+                    </BarChart>
+                  </ChartCard>
+                  <ChartCard title="Revenue by cloth">
+                    <BarChart data={byCloth} margin={{ top: 5, right: 10, left: -10, bottom: 5 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
+                      <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                      <YAxis tick={{ fontSize: 11 }} />
+                      <Tooltip formatter={(v) => fmt(v)} />
+                      <Bar dataKey="revenue" fill="#d97706" />
+                    </BarChart>
+                  </ChartCard>
+                  <ChartCard title="Revenue by colour">
+                    <BarChart data={byColor} margin={{ top: 5, right: 10, left: -10, bottom: 5 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
+                      <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                      <YAxis tick={{ fontSize: 11 }} />
+                      <Tooltip formatter={(v) => fmt(v)} />
+                      <Bar dataKey="revenue" fill="#d97706" />
+                    </BarChart>
+                  </ChartCard>
+                  <ChartCard title="Revenue by border / pattern">
+                    <BarChart data={byBorder} margin={{ top: 5, right: 10, left: -10, bottom: 5 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
+                      <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                      <YAxis tick={{ fontSize: 11 }} />
+                      <Tooltip formatter={(v) => fmt(v)} />
+                      <Bar dataKey="revenue" fill="#d97706" />
+                    </BarChart>
+                  </ChartCard>
+                  <ChartCard title="Revenue by print">
+                    <BarChart data={byPrint} margin={{ top: 5, right: 10, left: -10, bottom: 5 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
+                      <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                      <YAxis tick={{ fontSize: 11 }} />
+                      <Tooltip formatter={(v) => fmt(v)} />
+                      <Bar dataKey="revenue" fill="#d97706" />
+                    </BarChart>
+                  </ChartCard>
+                  <ChartCard title="Profit by cloth">
+                    <BarChart data={byCloth} margin={{ top: 5, right: 10, left: -10, bottom: 5 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
+                      <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                      <YAxis tick={{ fontSize: 11 }} />
+                      <Tooltip formatter={(v) => fmt(v)} />
+                      <Bar dataKey="profit" fill="#15803d" />
+                    </BarChart>
+                  </ChartCard>
+                  <ChartCard title="Profit by colour">
+                    <BarChart data={byColor} margin={{ top: 5, right: 10, left: -10, bottom: 5 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
+                      <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                      <YAxis tick={{ fontSize: 11 }} />
+                      <Tooltip formatter={(v) => fmt(v)} />
+                      <Bar dataKey="profit" fill="#15803d" />
+                    </BarChart>
+                  </ChartCard>
+                  <ChartCard title="Profit by border / pattern">
+                    <BarChart data={byBorder} margin={{ top: 5, right: 10, left: -10, bottom: 5 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
+                      <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                      <YAxis tick={{ fontSize: 11 }} />
+                      <Tooltip formatter={(v) => fmt(v)} />
+                      <Bar dataKey="profit" fill="#15803d" />
+                    </BarChart>
+                  </ChartCard>
+                  <ChartCard title="Profit by print">
+                    <BarChart data={byPrint} margin={{ top: 5, right: 10, left: -10, bottom: 5 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
                       <XAxis dataKey="name" tick={{ fontSize: 11 }} />
                       <YAxis tick={{ fontSize: 11 }} />
@@ -944,7 +1061,7 @@ export default function Stitchbook() {
                           <tr key={s.id} className="border-b border-stone-100">
                             <td className="py-2 pr-3 text-xs text-stone-500">{new Date(s.timestamp).toLocaleDateString("en-IN")}</td>
                             <td className="py-2 pr-3">{s.event}</td>
-                            <td className="py-2 pr-3">{s.name}</td>
+                            <td className="py-2 pr-3">{[s.print, s.category, s.color].filter(Boolean).join(" · ") || s.sku}</td>
                             <td className="py-2 pr-3">{s.color}</td>
                             <td className="py-2 pr-3 text-right">{s.qty}</td>
                             <td className="py-2 pr-3 text-right">{fmt(s.unitPrice * s.qty)}</td>
