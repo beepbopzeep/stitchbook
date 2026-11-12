@@ -1,7 +1,10 @@
 {
-  "name": "stichbook-app",
+  "name": "stitchbook",
+  "productName": "Stitchbook",
   "private": true,
-  "version": "0.0.1",
+  "version": "1.0.0",
+  "description": "Inventory, billing and sales insights for a pop-up clothing shop",
+  "author": "Manish Krishna DVS",
   "main": "electron/main.cjs",
   "type": "module",
   "scripts": {
@@ -11,17 +14,15 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "electron": "electron .",
-    "dist": "npm run build && electron-builder"
+    "dist": "npm run build && electron-builder",
+    "dist:win": "npm run build && electron-builder --win --x64",
+    "dist:mac": "npm run build && electron-builder --mac"
   },
-  "dependencies": {
-    "lucide-react": "^1.39.0",
-    "react": "^19.2.8",
-    "react-dom": "^19.2.8",
-    "recharts": "^3.10.1",
-    "xlsx": "^0.18.5"
-  },
+  "dependencies": {},
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@fontsource/fraunces": "^5.3.0",
+    "@fontsource/inter": "^5.3.0",
     "@tailwindcss/vite": "^4.3.3",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
@@ -32,24 +33,66 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.4",
     "globals": "^17.11.0",
+    "jsbarcode": "^3.12.3",
+    "lucide-react": "^1.39.0",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "recharts": "^3.10.1",
     "tailwindcss": "^4.3.3",
-    "vite": "^8.2.2"
+    "vite": "^8.2.2",
+    "xlsx": "^0.18.5"
   },
   "build": {
-  "appId": "com.stitchbook.app",
-  "productName": "Stitchbook",
-  "files": [
-    "dist/**/*",
-    "electron/**/*",
-    "package.json"
-  ],
-  "mac": {
-    "target": "dmg"
+    "appId": "com.stitchbook.app",
+    "productName": "Stitchbook",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Stitchbook",
+      "artifactName": "Stitchbook-Setup-${version}-x64.${ext}"
+    },
+    "portable": {
+      "artifactName": "Stitchbook-Portable-${version}-x64.${ext}"
+    },
+    "mac": {
+      "target": "dmg",
+      "icon": "build/icon.png",
+      "category": "public.app-category.business"
+    },
+    "dmg": {
+      "artifactName": "Stitchbook-${version}-${arch}.${ext}"
+    }
   },
-  "win": {
-  "target": "nsis"
-}
-},
   "allowScripts": {
     "electron-winstaller@5.4.0": true,
     "fsevents@2.3.3": true
