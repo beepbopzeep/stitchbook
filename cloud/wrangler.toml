@@ -1,0 +1,16 @@
+# Stitchbook cloud API. Free plan only: Workers + D1, no paid add-ons.
+name = "stitchbook-api"
+main = "src/index.js"
+compatibility_date = "2026-10-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "stitchbook"
+# Filled in after `npx wrangler d1 create stitchbook` (see TODO-FOR-ME.md).
+# Local development works without it.
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[observability]
+enabled = true

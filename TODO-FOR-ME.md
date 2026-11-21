@@ -13,7 +13,11 @@
 
 ## Later (I'll add exact steps when we get there)
 - [ ] Clone the website next to this repo: `git clone https://github.com/beepbopzeep/alankritha ~/alankritha` (needed for step 5).
-- [ ] `npx wrangler login` and create the D1 database (step 2).
+- [ ] **Cloudflare setup (needed before anything goes live, but not now).** In Terminal:
+  1. `cd ~/stichbook-app/cloud && npx wrangler login`. A browser opens; log in to your Cloudflare account.
+  2. `npx wrangler d1 create stitchbook`, then tell me it worked. I'll copy the `database_id` it prints into `cloud/wrangler.toml`. The id isn't secret.
+  3. `npx wrangler secret put ADMIN_PASSWORD`, and type a long password (12+ characters) when asked. Put it in your password manager, and **don't send it to me**.
+  - I'll ask before running the migration on the real database or deploying.
 - [ ] Add Razorpay keys as Cloudflare secrets (step 5). Never paste them in chat.
 - [ ] Add GitHub secrets for the nightly backup (step 8).
 - [ ] Test the Windows installer (step 9).

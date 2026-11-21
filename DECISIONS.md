@@ -27,3 +27,16 @@ Newest at the bottom. Tell me if you want any of these changed.
 ## Windows data (2026-11-21)
 - You confirmed the Mac has the correct stock. The **Mac export is the only data imported to the cloud**. The Windows data is archived as a zip, not imported.
 - Pairing a laptop that already has local data will warn you, then replace its local stock and sales with the cloud copy. You won't have to wipe Windows by hand, and nothing gets deleted without that confirmation.
+
+## Step 2 — cloud API (2026-11-21)
+- **Admin login: built into the API, not Cloudflare Access.** Cloudflare's Zero Trust pages say the free plan needs no card, but its billing docs say a payment method is needed for purchases. I couldn't confirm either way, so I followed your fallback. It uses one admin password stored as a Cloudflare secret and 7-day login tokens. Ten wrong tries locks that internet connection out for 15 minutes.
+- **The laptop that made a sale never has it rejected.** It is always recorded, because the saree has already gone. If there wasn't enough stock, it's flagged as a conflict.
+  - **Stall vs website:** if the stall sells a piece that a website order is holding, the stall sale counts and the website order is flagged "conflict" so you can refund or cancel it.
+  - **Sold twice while offline:** the second sale is recorded but takes no stock and is flagged "oversold". Deleting that line later doesn't create phantom stock.
+- **Stock edits from a laptop are sent as "+2" / "−1", not "set to 5".** That way a stale laptop can't overwrite sales made elsewhere.
+- **The same SKU added on both laptops while offline:** the second one is flagged, not saved. It needs a new SKU.
+- **Imported and new items are hidden from the website by default.** You switch each one on in the admin page, ideally after adding a photo.
+- **Website checkout limits:** 5 orders per hour per internet connection. UPI/COD orders hold their pieces until you confirm or cancel them, as you asked. Because of that, someone could hold stock with fake COD orders. I'll suggest adding Cloudflare Turnstile (free, a bot check) to checkout in step 5.
+- **Website bill numbers** are `WEB-1`, `WEB-2`… and are counted on the server. Laptops use `MAC-`/`WIN-` by platform, and a re-paired laptop continues from its highest number.
+- **Disconnecting a laptop revokes its key but keeps its record and history.** Nothing is deleted.
+- **Hono pinned at 4.13.19, Wrangler at 4.166.0.** I allowed the install scripts of `esbuild` and `workerd` (Wrangler's build and runtime binaries) in `cloud/package.json`.
