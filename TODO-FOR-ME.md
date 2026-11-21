@@ -5,7 +5,12 @@
   - `stitchbook-db-export-2026-11-21_2109.json`: 392 items, 13 sale lines, settings
   - `stitchbook-indexeddb-folder-2026-11-21_2109.zip`: raw copy of the data folder, including the dev/test copy
 - [ ] **Copy both files somewhere off this Mac** (Google Drive and phone). They contain customer names and phone numbers, so don't put them in git or send them to anyone.
-- [ ] **Windows laptop:** does it have any real sales or stock that isn't on the Mac? If it does, tell me, and I'll get you a build with the export button (or a manual way to copy its data). If it doesn't, just say "Windows is empty".
+- [ ] **Windows laptop: back up the data folder before installing the new Stitchbook.** You don't need the new .exe for this.
+  1. Close Stitchbook on Windows.
+  2. Press `Win + R`, type `%APPDATA%`, and press Enter.
+  3. Find the folder **`Stitchbook`** (and **`stichbook-app`**, if it's there). Right-click → *Send to* → *Compressed (zipped) folder*.
+  4. Copy the zip(s) to this Mac (Google Drive or a USB stick), e.g. into `~/Documents/Stitchbook Backups/windows/`, then tell me. I'll read them the same way I read the Mac data, without changing anything.
+  - If neither folder exists, Windows has no Stitchbook data. Just tell me "Windows is empty".
 
 ## Later (I'll add exact steps when we get there)
 - [ ] Clone the website next to this repo: `git clone https://github.com/beepbopzeep/alankritha ~/alankritha` (needed for step 5).
