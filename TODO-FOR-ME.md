@@ -4,20 +4,17 @@
 - [x] Mac data exported (21 Nov 2026). Backups are in `~/Documents/Stitchbook Backups/`.
 - [x] Website deployed with stall sync (22 Nov 2026). Shoppers still see "Coming soon".
 - [x] Mac data imported into the store (22 Nov 2026). 392 items, all hidden drafts; every SKU was checked against the export.
-- [x] Stitchbook 1.1.0 installed on this Mac. The old 1.0.0 app is in the Trash; empty it once 1.1.0 works.
-
-## Now
-- [ ] **Pair this Mac.**
-  1. Open `alankritha.in/admin`, go to **Stall sync**, and click **Make a pairing code**.
-  2. Open Stitchbook, go to **Settings & backup → Cloud sync**, enter the code and click **Connect**.
-  3. It asks to replace the laptop's data with the cloud copy. Click **Back up & connect**. A backup file goes to Downloads first.
-  4. You should see **Synced** in the sidebar, with 392 items.
+- [x] Stitchbook 1.1.0 installed on this Mac and paired as "My Mac" (bills MAC-…). The old 1.0.0 app is in the Trash; empty it once 1.1.0 works.
+- [x] Windows installer built (GitHub Actions; tests run first). Installers are in `~/Documents/Stitchbook Installers/`.
 
 ## Next
-- [ ] **Windows laptop** (next session with Claude):
-  1. Zip its old data folder as an archive. Close Stitchbook, press `Win + R`, type `%APPDATA%`, right-click **Stitchbook** → Send to → Compressed (zipped) folder, and keep the zip.
-  2. Install Stitchbook 1.1.0 with the setup `.exe`.
-  3. Pair it the same way as the Mac. It replaces its old data with the cloud copy.
+- [ ] **Windows laptop.** The installer is ready: `~/Documents/Stitchbook Installers/Stitchbook-Setup-1.1.0-x64.exe`.
+  1. Copy it to the Windows laptop (Google Drive, WhatsApp to yourself, or a USB stick).
+  2. On Windows, close the old Stitchbook. Optionally keep an archive of its old data: press `Win + R`, type `%APPDATA%`, right-click **Stitchbook** → Send to → Compressed (zipped) folder.
+  3. Double-click the setup file. Windows may show **"Windows protected your PC"**, because the app isn't signed by a paid certificate. Click **More info → Run anyway**.
+  4. Follow the installer (Next → Install). It adds a desktop and Start-menu shortcut, and installs over the old version.
+  5. Open Stitchbook → **Settings & backup → Cloud sync**. Use a new code from admin → Stall sync, name the laptop "Windows laptop", and click **Connect → Back up & connect**. Its old data is replaced by the cloud copy, and its bills will be numbered **WIN-…**.
+  6. The sidebar should show **Synced** with 392 items.
   - Until then, **don't bill on Windows**.
 - [ ] **Run `TEST-PLAN.md`** once both laptops are paired, before a real event (about 45 minutes).
 - [ ] **Nightly backup secrets.** The backup job is already on GitHub and only needs these.
