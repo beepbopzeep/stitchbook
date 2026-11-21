@@ -23,3 +23,7 @@ Newest at the bottom. Tell me if you want any of these changed.
 - I exported the Mac data myself, so you didn't have to run anything. I copied the installed app's data folder to a scratch folder and read the copy with a hidden Electron window. The live data was never opened or changed.
 - The installed app (`file://`) and the dev server (`localhost:5173`) keep **separate** databases. The real data is the installed app's. The dev one is only kept in the raw zip.
 - What I found for the import: all 13 existing sale lines (8 bills, 16 Oct 2026) have **no bill number**, and `nextBillNo` is 1. On import they'll be stored without a number (shown as "legacy"), and new Mac bills start at `MAC-1`. 8 SKUs have quantity > 1.
+
+## Windows data (2026-11-21)
+- You confirmed the Mac has the correct stock. The **Mac export is the only data imported to the cloud**. The Windows data is archived as a zip, not imported.
+- Pairing a laptop that already has local data will warn you, then replace its local stock and sales with the cloud copy. You won't have to wipe Windows by hand, and nothing gets deleted without that confirmation.
