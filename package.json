@@ -2,7 +2,7 @@
   "name": "stitchbook",
   "productName": "Stitchbook",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Inventory, billing and sales insights for a pop-up clothing shop",
   "author": "Manish Krishna DVS",
   "main": "electron/main.cjs",
