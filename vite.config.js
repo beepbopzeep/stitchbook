@@ -4,9 +4,9 @@ import { defineConfig } from 'vite'
 
 // Strict Content-Security-Policy for the packaged app only (the dev server
 // needs inline scripts for hot reload). The only outside address the app
-// may talk to is the Stitchbook cloud API (Cloudflare Workers).
+// may talk to is the store's sync API on alankritha.in.
 const CSP =
-  "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'; connect-src 'self' https://*.workers.dev https://api.alankritha.in"
+  "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'; connect-src 'self' https://alankritha.in https://www.alankritha.in"
 
 const cspPlugin = {
   name: 'stitchbook-csp',

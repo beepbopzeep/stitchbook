@@ -12,16 +12,13 @@
   4. Until it's paired, **don't record sales on Windows**. Anything sold there wouldn't reach the Mac or the cloud.
 
 ## Later (I'll add exact steps when we get there)
-- [ ] Clone the website next to this repo: `git clone https://github.com/beepbopzeep/alankritha ~/alankritha` (needed for step 5).
-- [ ] **Cloudflare setup (needed before anything goes live, but not now).** In Terminal:
-  1. `cd ~/stichbook-app/cloud && npx wrangler login`. A browser opens; log in to your Cloudflare account.
-  2. `npx wrangler d1 create stitchbook`, then tell me it worked. I'll copy the `database_id` it prints into `cloud/wrangler.toml`. The id isn't secret.
-  3. `npx wrangler secret put ADMIN_PASSWORD`, and type a long password (12+ characters) when asked. Put it in your password manager, and **don't send it to me**.
-  - I'll ask before running the migration on the real database or deploying.
-- [ ] **Import the Mac data into the real cloud database.** Do this after the Cloudflare setup above, and only when I say it's ready. I'll walk you through it. The command will be:
-  `cd ~/stichbook-app/cloud && npm run db:migrate:remote && node scripts/import.mjs "$HOME/Documents/Stitchbook Backups/stitchbook-db-export-2026-11-21_2109.json" --remote`
-  It asks you to type `import` before changing anything, and prints ✅ if every count matches. **Don't bill on the Mac between the export and the import.** If you do, export again first.
-- [ ] Add Razorpay keys as Cloudflare secrets (step 5). Never paste them in chat.
-- [ ] Add GitHub secrets for the nightly backup (step 8).
+- [ ] **Going live (later, I'll walk you through it and ask first at each step):**
+  1. I merge the website branch `stitchbook-sync` into `main` and push. Cloudflare then redeploys alankritha.in automatically. **This changes the live site, so I'll ask before doing it.**
+  2. You open `https://alankritha.in/admin` once. That upgrades the database.
+  3. Run the one-time import of the Mac data. It needs `npx wrangler login` once (a browser login to Cloudflare), then:
+     `cd ~/alankritha && node scripts/import-stitchbook.mjs "$HOME/Documents/Stitchbook Backups/stitchbook-db-export-2026-11-21_2109.json" --remote`
+     It asks you to type `import`, and says whether every count matched. **Don't bill on the Mac between the export and this step** (or export again first).
+  4. Install the new Stitchbook on each laptop, then pair it from Settings → Cloud sync with a code from Admin → Stall sync.
+  - Note: if Cloudflare is set to build **non-production branches**, pushing the branch on its own would run it against the live database. I won't push without asking. Before that, we'll check this setting in Cloudflare (Workers & Pages → alankritha → Settings → Builds).
 - [ ] **Try the sync screens** (optional, any time). It's all local, nothing goes online: ask me to start the local cloud and the app, then pair from Settings → Cloud sync.
 - [ ] Test the Windows installer (step 9).

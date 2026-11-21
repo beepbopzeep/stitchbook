@@ -9,10 +9,14 @@ import { useSyncExternalStore } from "react";
 import { addToOutbox, clearOutbox, countOutbox, readOutbox, readSyncMeta, removeFromOutbox, writeSyncMeta } from "./storage.js";
 import { pendingKeys } from "./syncMapping.js";
 
-export const DEFAULT_API_URL = import.meta.env?.VITE_SYNC_API_URL || "";
+// The website (alankritha.in) hosts the sync API. VITE_SYNC_API_URL overrides it for testing.
+export const DEFAULT_API_URL = import.meta.env?.VITE_SYNC_API_URL || "https://alankritha.in/api/stitchbook";
 const POLL_MS = 30_000;
 const MAX_BACKOFF_MS = 5 * 60_000;
-const PUSH_BATCH = 100;
+// The website may make at most 50 database queries per request; each event costs a few.
+const PUSH_BATCH = 8;
+// Full stock refresh, as a safety net in case an update was ever missed.
+const REFRESH_ITEMS_MS = 6 * 60 * 60_000;
 const REQUEST_TIMEOUT_MS = 20_000;
 
 class SyncError extends Error {
@@ -49,6 +53,8 @@ class SyncEngine {
     this.again = false;
     this.failures = 0;
     this.applyRemote = null;
+    this.applyItems = null;
+    this.lastItemsRefresh = 0;
   }
 
   // ---------- state for React ----------
@@ -69,8 +75,10 @@ class SyncEngine {
 
   // `applyRemote(events, pending)` must save pulled changes locally and
   // resolve once they're on disk — only then does the pull cursor move on.
-  async start(applyRemote) {
+  // `applyItems(items, pending)` replaces local stock levels with the cloud's.
+  async start(applyRemote, applyItems) {
     this.applyRemote = applyRemote;
+    this.applyItems = applyItems;
     if (this.started) return;
     this.started = true;
     const saved = await readSyncMeta("connection");
@@ -148,6 +156,7 @@ class SyncEngine {
     try {
       const sentAll = await this.push();
       if (sentAll) await this.pull();
+      if (sentAll && Date.now() - this.lastItemsRefresh > REFRESH_ITEMS_MS) await this.refreshItems();
       await this.refreshConflicts();
       this.failures = 0;
       this.set({ status: "synced", lastSyncAt: new Date().toISOString(), error: "", pending: await countOutbox() });
@@ -205,6 +214,13 @@ class SyncEngine {
     }
   }
 
+  async refreshItems() {
+    const { items } = await this.request("GET", "/sync/snapshot?only=items");
+    const pending = pendingKeys((await readOutbox(1000)).map((b) => b.event));
+    await this.applyItems?.(items, pending);
+    this.lastItemsRefresh = Date.now();
+  }
+
   async refreshConflicts() {
     const { conflicts } = await this.request("GET", "/sync/conflicts");
     this.set({ conflicts });
@@ -250,6 +266,7 @@ class SyncEngine {
 
   async finishPairing(snapshot) {
     await writeSyncMeta("cursor", snapshot.lastSeq);
+    this.lastItemsRefresh = Date.now();
     this.syncNow();
   }
 

@@ -1,3 +1,5 @@
+> **Superseded (22 Nov 2026).** The sync API now lives inside the website (repo `beepbopzeep/alankritha`, branch `stitchbook-sync`, `src/lib/sync/`). This folder is kept only until you OK deleting it. Nothing uses it.
+
 # Stitchbook cloud API
 
 A Cloudflare Worker and D1 database shared by both Stitchbook laptops and alankritha.in. It runs on the free plan only.

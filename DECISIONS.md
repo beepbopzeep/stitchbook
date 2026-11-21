@@ -63,3 +63,19 @@ Newest at the bottom. Tell me if you want any of these changed.
 - **The packaged app's security policy now allows exactly two outside addresses:** `https://*.workers.dev` and `https://api.alankritha.in`.
 - **If you bill a saree a website order is holding**, the app still saves the bill and shows a warning toast, and the cloud flags the web order.
 - **I added `fake-indexeddb` (test-only)** so the sync engine can be tested outside a browser.
+
+## Design change — one system, inside the website (2026-11-22)
+You chose this after I found that the website already has its own database, checkout, stock holds and admin login.
+- **The sync API now lives in the website** (`alankritha.in/api/stitchbook`). It is on branch `stitchbook-sync` in the website repo; `main` and the live site are untouched. My separate step-2 API in `cloud/` is no longer used. I'll delete it once you OK that.
+- **There is one stock number per size**, the website's own. Each website size has a SKU. Your 392 Stitchbook SKUs become hidden **draft** products, and website products got SKUs `AKW0001`… automatically.
+- **Shared details** (name, colour, border, fabric/cloth, price, size) live on the website product, so an edit on either side shows on both. **Stall-only details** (type, your stall category, print, lot, cost price) are kept separately, and shoppers never see cost price.
+- **Website categories are matched by name.** Any "Kurti…" goes under Kurtas, and "Duppatta"/"Dupatta" under Dupattas. Items with no matching website category stay uncategorised (61 of them: frocks, hand-bags, skirts, pants, sets). You can set them, or add categories, in the admin.
+- **Several SKUs can share one website product** (for example a kurta in S/M/L). Changing the name or price on one changes it for all of them, because the website keeps one price per product.
+- **The laptops count a held piece as still here**, but show it as "held". A website order holds its pieces until it is paid; COD orders hold them until shipped. Paid orders show on the laptops as bills `WEB-<order number>`.
+- **If the stall sells a piece a website order is holding, the stall sale counts.** The order gets a note and a conflict to cancel or refund it. Cancelling that order does not put back a piece that is no longer there.
+- **Unpaid Razorpay orders release their pieces after 15 minutes**, as you asked; the website had 1 hour. A payment that arrives later is still recorded and flagged.
+- **Fixed in the website admin:** editing a stock number used to save the absolute number, undoing any sale made while the form was open. It now saves the difference.
+- **Admin login is the website's existing one.** Pairing codes, laptops and conflicts are on a new admin page, **Stall sync**. No separate password or Cloudflare database is needed.
+- **Free-plan fit:** the website's limit is 50 database queries per request, so laptops send at most 8 changes per request.
+- **Safety net:** every 6 hours each laptop refreshes all stock levels from the website, in case an update was ever missed.
+- **The packaged app may connect only to** `https://alankritha.in` and `https://www.alankritha.in`.

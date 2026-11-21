@@ -10,6 +10,7 @@ import {
   itemArchivedEvent,
   itemEditEvents,
   mergeCloudEvents,
+  mergeCloudItems,
   returnedEvent,
   saleVoidedEvent,
   soldEvent,
@@ -158,9 +159,16 @@ export default function Stitchbook() {
     setSales((prev) => mergeCloudEvents([], prev, events, pending)?.sales ?? prev);
   }, []);
 
+  const applyCloudItems = useCallback(async (items, pending) => {
+    const next = mergeCloudItems(inventoryRef.current, items, pending);
+    await writeData("inventory", next);
+    inventoryRef.current = next;
+    setInventory((prev) => mergeCloudItems(prev, items, pending));
+  }, []);
+
   useEffect(() => {
-    if (loaded) sync.start(applyRemote);
-  }, [loaded, applyRemote]);
+    if (loaded) sync.start(applyRemote, applyCloudItems);
+  }, [loaded, applyRemote, applyCloudItems]);
 
   // Every change also goes to the outbox when this laptop is connected.
   const record = useCallback((events) => {

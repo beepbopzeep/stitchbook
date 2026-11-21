@@ -177,6 +177,20 @@ export function mergeCloudEvents(inventory, sales, events, pending = { skus: new
   return { inventory: [...items.values()], sales: [...lines.values()].sort((a, b) => (a.timestamp < b.timestamp ? -1 : 1)) };
 }
 
+// Stock refresh: the cloud's list wins for every SKU without unsent changes.
+// SKUs the cloud no longer has (and that aren't waiting to be sent) are dropped.
+export function mergeCloudItems(inventory, cloudItems, pending = { skus: new Set() }) {
+  const cloud = new Map(cloudItems.map((i) => [i.sku, i]));
+  const out = [];
+  for (const local of inventory) {
+    if (pending.skus.has(local.sku)) out.push(local);
+    else if (cloud.has(local.sku) && !cloud.get(local.sku).archived) out.push(itemFromCloud(cloud.get(local.sku)));
+  }
+  const have = new Set(out.map((i) => i.sku));
+  for (const c of cloudItems) if (!c.archived && !have.has(c.sku) && !pending.skus.has(c.sku)) out.push(itemFromCloud(c));
+  return out;
+}
+
 export function fromSnapshot(snapshot) {
   const inventory = snapshot.items.filter((i) => !i.archived).map(itemFromCloud);
   const byLine = new Map();
