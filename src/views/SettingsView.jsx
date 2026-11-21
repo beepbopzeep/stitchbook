@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { Download, Upload, Save, ShieldCheck, Trash2, Store } from "lucide-react";
+import { Download, Upload, Save, ShieldCheck, Trash2, Store, Database } from "lucide-react";
+import { exportAllRaw, rawExportToBackup } from "../lib/storage.js";
 import { downloadBlob, formatDateTime, stamp } from "../lib/helpers.js";
 import { Button, Card, Field } from "../components/ui.jsx";
 import { inputCls, serif } from "../components/styles.js";
@@ -29,13 +30,23 @@ export default function SettingsView({ inventory, sales, settings, setSettings, 
     showToast("Backup downloaded — keep a copy on your phone or Google Drive too");
   }
 
+  async function exportDatabase() {
+    try {
+      const data = await exportAllRaw();
+      downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }), `stitchbook-db-export-${stamp()}.json`);
+      showToast(`Full database exported (${data.records.length} records) — keep this file safe`);
+    } catch (err) {
+      showToast(`Couldn't export the database: ${err?.message || err}`, "error");
+    }
+  }
+
   async function onRestoreFile(e) {
     const file = e.target.files && e.target.files[0];
     e.target.value = "";
     if (!file) return;
     try {
       const data = JSON.parse(await file.text());
-      restoreBackup(data);
+      restoreBackup(data?.kind === "raw-idb" ? rawExportToBackup(data) : data);
     } catch {
       showToast("Couldn't read that backup file", "error");
     }
@@ -85,6 +96,7 @@ export default function SettingsView({ inventory, sales, settings, setSettings, 
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               <Button variant="primary" icon={Download} onClick={backup}>Download backup</Button>
+              <Button icon={Database} onClick={exportDatabase}>Export full database</Button>
               <Button icon={Upload} onClick={() => fileRef.current?.click()}>Restore from backup</Button>
               <input ref={fileRef} type="file" accept=".json,application/json" onChange={onRestoreFile} className="hidden" />
             </div>

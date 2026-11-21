@@ -82,3 +82,36 @@ export async function requestPersistentStorage() {
     // Not critical.
   }
 }
+
+// Every record in the database, read straight from IndexedDB (not from app
+// state), plus anything still left in the legacy `window.storage` shim.
+export async function exportAllRaw() {
+  const db = await openDatabase();
+  const records = await new Promise((resolve, reject) => {
+    const tx = db.transaction(DATA_STORE, "readonly");
+    const req = tx.objectStore(DATA_STORE).getAll();
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  const legacy = {};
+  for (const key of ["inventory", "sales", "settings"]) {
+    const value = await readLegacyData(key);
+    if (value !== null) legacy[key] = value;
+  }
+  return {
+    app: "stitchbook",
+    kind: "raw-idb",
+    dbName: DATABASE_NAME,
+    dbVersion: db.version,
+    exportedAt: new Date().toISOString(),
+    records,
+    legacy,
+  };
+}
+
+// Turns a raw export back into the shape the normal restore expects.
+export function rawExportToBackup(raw) {
+  const byKey = Object.fromEntries((raw.records || []).map((r) => [r.key, r.value]));
+  const pick = (key) => byKey[key] ?? raw.legacy?.[key] ?? null;
+  return { exportedAt: raw.exportedAt, inventory: pick("inventory") || [], sales: pick("sales") || [], settings: pick("settings") || {} };
+}

@@ -1,0 +1,20 @@
+# Decisions made without asking
+
+Newest at the bottom. Tell me if you want any of these changed.
+
+## Step 1 — backup
+- The app already had a "Download backup" button, but it saves what's loaded into the app, not the database itself. I added a separate **Export full database** button. It reads every record straight out of IndexedDB (`stitchbook-offline` / `app-data`), plus any leftover legacy `window.storage` data. It still works if the app failed to load the data.
+- "Restore from backup" accepts both the old backup format and the new full-database export.
+
+## Agreed with you (recorded here for reference)
+- Items keep a quantity. A saree with qty 1 behaves as in_stock / reserved / sold.
+- Bill numbers are prefixed per source: `MAC-`, `WIN-`, `WEB-`.
+- Background sync polls every 30 seconds or more, plus once when the internet comes back and once right after a sale.
+- Admin login: Cloudflare Access only if the free Zero Trust plan needs no card. Otherwise I'll build a simple login into the Worker. I'll check this at the start of step 2.
+
+## Planned (from the approved plan)
+- The Cloudflare Worker lives in `cloud/` inside this repo and uses the Hono router.
+- Expired reservations are freed lazily on the next request, so no cron job is needed.
+- If a sale loses a conflict, the server still records it and flags it rather than rejecting it, because the saree has physically gone.
+- The device key is stored in IndexedDB.
+- Nightly D1 backup runs through GitHub Actions as a workflow artifact. R2 is skipped because enabling it needs a card.
