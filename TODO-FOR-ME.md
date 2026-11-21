@@ -21,4 +21,5 @@
   4. Install the new Stitchbook on each laptop, then pair it from Settings → Cloud sync with a code from Admin → Stall sync.
   - Note: if Cloudflare is set to build **non-production branches**, pushing the branch on its own would run it against the live database. I won't push without asking. Before that, we'll check this setting in Cloudflare (Workers & Pages → alankritha → Settings → Builds).
 - [ ] **Try the sync screens** (optional, any time). It's all local, nothing goes online: ask me to start the local cloud and the app, then pair from Settings → Cloud sync.
-- [ ] Test the Windows installer (step 9).
+- [ ] **Test the Windows installer (step 9).** After I push (I'll ask first): GitHub → `stichbook-app` repo → Actions → "Build Windows app" → Run workflow. Download the `.exe` from the run's Artifacts, install it on Windows, and pair it.
+- [ ] **Run `TEST-PLAN.md`** once after going live, before a real event.

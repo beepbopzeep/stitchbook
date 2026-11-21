@@ -79,3 +79,9 @@ You chose this after I found that the website already has its own database, chec
 - **Free-plan fit:** the website's limit is 50 database queries per request, so laptops send at most 8 changes per request.
 - **Safety net:** every 6 hours each laptop refreshes all stock levels from the website, in case an update was ever missed.
 - **The packaged app may connect only to** `https://alankritha.in` and `https://www.alankritha.in`.
+
+## Steps 7–9 (2026-11-22)
+- **Tests use Node's built-in test runner** in both repos, so there are no new test libraries. Stitchbook: `npm test` (16 tests). Website: `npm test` (11 tests of the stock and conflict rules) and `npm run test:sync` (end-to-end against a throwaway local copy of the store, including a last-piece race).
+- **`TEST-PLAN.md` is a hands-on checklist** with fake items (TEST-01, TEST-02) for you to run once after going live.
+- **Nightly backup is a GitHub Actions job in the website repo**, at 03:00 India time, kept 30 days. It covers every table except photos and short-lived login and rate-limit rows. Photos could exceed GitHub's free 500 MB, so for them, Cloudflare's free 7-day Time Travel is the backup. I tested a backup restored into an empty database: all 17 tables matched. Scheduled runs only start once the workflow is on `main`.
+- **The Windows build now runs the tests first**, so a failing test stops the installer. It also now uses Node 24 instead of 22, because 24 is what every test ran on here; I couldn't download Node 22 to check it. The Windows installer build itself isn't tested yet, because it can only run on GitHub.
