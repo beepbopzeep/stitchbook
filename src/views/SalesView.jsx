@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, Download, Printer, RotateCcw, Search, Trash2
 import { groupBills, fmt, formatDateTime, lineNet, downloadSheet, stamp, itemDetail, PAYMENT_METHODS } from "../lib/helpers.js";
 import { Badge, Button, Card, EmptyState, Field, Modal } from "../components/ui.jsx";
 import { inputCls, serif } from "../components/styles.js";
+import { billLabel } from "../lib/syncMapping.js";
 
 export default function SalesView({ sales, returnLine, deleteBill, printReceipt }) {
   const [query, setQuery] = useState("");
@@ -141,7 +142,7 @@ export default function SalesView({ sales, returnLine, deleteBill, printReceipt 
                 <li key={b.saleId}>
                   <button onClick={() => toggle(b.saleId)} className="flex w-full items-center gap-3 px-5 py-3 text-left hover:bg-stone-50">
                     {isOpen ? <ChevronDown className="h-4 w-4 text-stone-400" /> : <ChevronRight className="h-4 w-4 text-stone-400" />}
-                    <span className="w-14 font-mono text-xs text-stone-500">{b.billNo ? `#${b.billNo}` : "—"}</span>
+                    <span className="w-16 font-mono text-xs text-stone-500">{billLabel(b.billNo)}</span>
                     <span className="w-44 text-xs text-stone-500">{formatDateTime(b.timestamp)}</span>
                     <span className="min-w-0 flex-1 truncate text-sm">
                       <span className="font-medium">{b.lines.map((l) => l.type || l.sku).join(", ")}</span>
@@ -245,7 +246,7 @@ export default function SalesView({ sales, returnLine, deleteBill, printReceipt 
             <p>
               <b>{returning.name || returning.sku}</b> <span className="font-mono text-xs text-stone-500">{returning.sku}</span>
               <br />
-              <span className="text-stone-500">Bill #{returning.billNo ?? "—"} · sold at {fmt(returning.unitPrice)}</span>
+              <span className="text-stone-500">Bill {billLabel(returning.billNo)} · sold at {fmt(returning.unitPrice)}</span>
             </p>
             <Field label={`Pieces to return (max ${returning.qty - (returning.returnedQty || 0)})`}>
               <input

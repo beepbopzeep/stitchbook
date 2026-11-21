@@ -48,3 +48,18 @@ Newest at the bottom. Tell me if you want any of these changed.
 - **Every item starts hidden from the website.** That's 392 items.
 - **The generated SQL holds your business data**, so it is written to `cloud/exports/`, which is git-ignored. I deleted the copies from my test runs.
 - **Shop settings stay on each laptop, not in the cloud.** That covers the shop name, receipt footer, low-stock warning and so on. Sync is only for stock and sales.
+
+## Step 4 — sync in Stitchbook (2026-11-21)
+- **Every change is saved on the laptop first**, then queued in an outbox (in the same local database) and sent in the background. The laptop syncs every 30 seconds, about 2 seconds after each change, and when the internet comes back. After repeated failures it waits longer, up to 5 minutes.
+- **The laptop never pulls cloud data over changes it hasn't sent yet.** Those SKUs and sale lines are left alone until the outbox is empty.
+- **Pairing replaces the laptop's data with the cloud copy**, and downloads a backup file of the old data first. If the laptop has data, it asks before doing this.
+- **While connected:**
+  - **SKUs can't be renamed**, because the other laptop and the website know items by SKU. Add a new item instead.
+  - **"Restore from backup" and "Reset all data" are blocked.** The cloud would immediately undo them. Disconnect first.
+  - **Removing an item or "Delete all stock" also removes items from the cloud**, the other laptop and the website. The confirm message says so.
+- **Bill numbers:** the existing counter in Settings keeps counting. Once connected, bills print as `MAC-<n>` or `WIN-<n>`. On pairing the counter continues after the highest number the cloud has for that prefix. Old bills keep their numbers or "—".
+- **"Disconnect" in the app** revokes the key on the server and throws away unsent changes, after warning you how many there are. **A laptop disconnected from the admin page** shows "Disconnected — pair again" and keeps its unsent changes. They're sent first when it's paired again.
+- **The device key is stored in the laptop's local database**, not in the backup export. A stronger option is Electron's secure storage, which needs a small preload bridge. That's optional hardening for later.
+- **The packaged app's security policy now allows exactly two outside addresses:** `https://*.workers.dev` and `https://api.alankritha.in`.
+- **If you bill a saree a website order is holding**, the app still saves the bill and shows a warning toast, and the cloud flags the web order.
+- **I added `fake-indexeddb` (test-only)** so the sync engine can be tested outside a browser.

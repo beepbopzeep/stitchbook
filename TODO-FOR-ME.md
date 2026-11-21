@@ -23,4 +23,5 @@
   It asks you to type `import` before changing anything, and prints ✅ if every count matches. **Don't bill on the Mac between the export and the import.** If you do, export again first.
 - [ ] Add Razorpay keys as Cloudflare secrets (step 5). Never paste them in chat.
 - [ ] Add GitHub secrets for the nightly backup (step 8).
+- [ ] **Try the sync screens** (optional, any time). It's all local, nothing goes online: ask me to start the local cloud and the app, then pair from Settings → Cloud sync.
 - [ ] Test the Windows installer (step 9).

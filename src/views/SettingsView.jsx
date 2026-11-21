@@ -4,8 +4,10 @@ import { exportAllRaw, rawExportToBackup } from "../lib/storage.js";
 import { downloadBlob, formatDateTime, stamp } from "../lib/helpers.js";
 import { Button, Card, Field } from "../components/ui.jsx";
 import { inputCls, serif } from "../components/styles.js";
+import CloudSyncCard from "../components/CloudSyncCard.jsx";
 
-export default function SettingsView({ inventory, sales, settings, setSettings, restoreBackup, resetAll, showToast }) {
+export default function SettingsView({ inventory, sales, settings, setSettings, restoreBackup, resetAll, showToast, syncState, connectCloud, disconnectCloud }) {
+  const prefix = syncState.connection?.prefix;
   const [draft, setDraft] = useState(settings);
   const fileRef = useRef(null);
   const dirty = JSON.stringify({ ...draft, lastBackupAt: null }) !== JSON.stringify({ ...settings, lastBackupAt: null });
@@ -58,7 +60,7 @@ export default function SettingsView({ inventory, sales, settings, setSettings, 
     <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-semibold" style={serif}>Settings & backup</h2>
-        <p className="text-sm text-stone-500">Your shop details appear on receipts and labels. Everything is stored on this computer only.</p>
+        <p className="text-sm text-stone-500">Your shop details appear on receipts and labels. {prefix ? "Data is saved on this computer and synced with the cloud." : "Everything is stored on this computer only."}</p>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -76,9 +78,11 @@ export default function SettingsView({ inventory, sales, settings, setSettings, 
         </Card>
 
         <div className="space-y-6">
+          <CloudSyncCard syncState={syncState} connectCloud={connectCloud} disconnectCloud={disconnectCloud} showToast={showToast} />
+
           <Card title="Billing & stock">
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Next bill number"><input type="number" min="1" value={draft.nextBillNo} onChange={set("nextBillNo")} className={inputCls} /></Field>
+              <Field label="Next bill number" hint={prefix ? `printed as ${prefix}-${draft.nextBillNo || 1}` : undefined}><input type="number" min="1" value={draft.nextBillNo} onChange={set("nextBillNo")} className={inputCls} /></Field>
               <Field label="Low-stock warning at" hint="pieces"><input type="number" min="0" value={draft.lowStockThreshold} onChange={set("lowStockThreshold")} className={inputCls} /></Field>
               <Field label="Default event name" hint="pre-filled on the billing page" className="col-span-2"><input value={draft.defaultEvent} onChange={set("defaultEvent")} className={inputCls} /></Field>
             </div>
@@ -89,7 +93,7 @@ export default function SettingsView({ inventory, sales, settings, setSettings, 
 
           <Card title="Backup & restore" actions={<ShieldCheck className="h-5 w-5 text-emerald-500" />}>
             <p className="text-sm text-stone-600">
-              Your data lives only on this computer. Download a backup after every event and keep it somewhere safe — you can restore it on any computer running Stitchbook (Mac or Windows).
+              {prefix ? "The cloud keeps a copy too, but a backup file is still your safety net." : "Your data lives only on this computer."} Download a backup after every event and keep it somewhere safe — you can restore it on any computer running Stitchbook (Mac or Windows).
             </p>
             <p className="mt-2 text-xs text-stone-500">
               {settings.lastBackupAt ? `Last backup: ${formatDateTime(settings.lastBackupAt)}` : "No backup taken yet."} · {inventory.length} items · {sales.length} sale lines

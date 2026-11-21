@@ -98,7 +98,9 @@ export function applySold(item, reservations, line, now) {
   if (applied < qty) {
     conflicts.push({
       kind: "oversold",
-      message: `${line.sku} was sold ${qty} time(s) but only ${item.quantity} piece(s) were in stock. It may have been sold twice while offline.`,
+      message:
+        `${line.sku} on bill ${line.bill_no || "(no number)"} was sold, but ${item.quantity ? `only ${item.quantity} was` : "none were"} left in stock — ` +
+        "it was probably also sold on the other laptop or the website. Check which sale is real and delete the other bill (that won't add stock back).",
     });
   }
   const bumped = squeezeReservations(item.sku, next.quantity, reservations, now);

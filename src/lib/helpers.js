@@ -96,6 +96,8 @@ export function normalizeItem(raw) {
     costPrice: money(raw.costPrice),
     sellingPrice: money(raw.sellingPrice),
     quantity: qtyInt(raw.quantity),
+    // Pieces a website checkout is holding (cloud sync only; 0 otherwise).
+    held: qtyInt(raw.held),
     createdAt: raw.createdAt || new Date().toISOString(),
   };
   item.name = str(raw.name) || itemLabel(item);

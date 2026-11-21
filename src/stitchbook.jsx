@@ -1,7 +1,21 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { Tag, Package, Receipt, BarChart3, History, QrCode, Settings as SettingsIcon, AlertTriangle, CheckCircle2, X } from "lucide-react";
-import { loadKey, writeData, requestPersistentStorage } from "./lib/storage.js";
-import { DEFAULT_SETTINGS, normalizeItem, normalizeSale, generateSku, itemLabel, fmt, str, groupBills } from "./lib/helpers.js";
+import { loadKey, writeData, requestPersistentStorage, exportAllRaw } from "./lib/storage.js";
+import { DEFAULT_SETTINGS, normalizeItem, normalizeSale, generateSku, itemLabel, fmt, str, groupBills, downloadBlob, stamp } from "./lib/helpers.js";
+import { sync, useSync } from "./lib/sync.js";
+import {
+  billLabel,
+  fromSnapshot,
+  itemAddedEvent,
+  itemArchivedEvent,
+  itemEditEvents,
+  mergeCloudEvents,
+  returnedEvent,
+  saleVoidedEvent,
+  soldEvent,
+  stockAdjustedEvent,
+} from "./lib/syncMapping.js";
+import SyncStatus from "./components/SyncStatus.jsx";
 import { ConfirmDialog } from "./components/ui.jsx";
 import { serif } from "./components/styles.js";
 import InventoryView from "./views/InventoryView.jsx";
@@ -77,6 +91,15 @@ export default function Stitchbook() {
   const toastTimer = useRef(null);
   const [openedAt] = useState(() => Date.now());
   const cart = useMemo(() => reconcileCart(rawCart, inventory), [rawCart, inventory]);
+  const syncState = useSync();
+  const paired = !!syncState.connection;
+  // Latest lists for code that runs outside a render (sync callbacks).
+  const inventoryRef = useRef(inventory);
+  const salesRef = useRef(sales);
+  useEffect(() => {
+    inventoryRef.current = inventory;
+    salesRef.current = sales;
+  }, [inventory, sales]);
 
   const showToast = useCallback((message, type = "success") => {
     setToast({ message, type, id: Date.now() });
@@ -121,6 +144,100 @@ export default function Stitchbook() {
     writeData("settings", settings).catch(() => showToast("Could not save settings", "error"));
   }, [settings, loaded, showToast]);
 
+  // ---------- Cloud sync ----------
+  // Changes pulled from the cloud are written to disk *before* the engine
+  // moves its cursor on, so a crash can't skip them.
+  const applyRemote = useCallback(async (events, pending) => {
+    const merged = mergeCloudEvents(inventoryRef.current, salesRef.current, events, pending);
+    if (!merged) return;
+    await writeData("inventory", merged.inventory);
+    await writeData("sales", merged.sales);
+    inventoryRef.current = merged.inventory;
+    salesRef.current = merged.sales;
+    setInventory((prev) => mergeCloudEvents(prev, [], events, pending)?.inventory ?? prev);
+    setSales((prev) => mergeCloudEvents([], prev, events, pending)?.sales ?? prev);
+  }, []);
+
+  useEffect(() => {
+    if (loaded) sync.start(applyRemote);
+  }, [loaded, applyRemote]);
+
+  // Every change also goes to the outbox when this laptop is connected.
+  const record = useCallback((events) => {
+    sync.enqueue(events).catch(() => showToast("Couldn't queue this change for the cloud — it's saved on this laptop", "error"));
+  }, [showToast]);
+
+  const connectCloud = useCallback(
+    ({ apiUrl, code, name }, setBusy) => {
+      const hasData = inventoryRef.current.length > 0 || salesRef.current.length > 0;
+      const go = async () => {
+        setBusy(true);
+        try {
+          if (hasData) {
+            const raw = await exportAllRaw();
+            downloadBlob(new Blob([JSON.stringify(raw, null, 2)], { type: "application/json" }), `stitchbook-before-cloud-${stamp()}.json`);
+          }
+          const { snapshot, lastBillNo } = await sync.pair({ apiUrl, code, name });
+          const data = fromSnapshot(snapshot);
+          await writeData("inventory", data.inventory);
+          await writeData("sales", data.sales);
+          inventoryRef.current = data.inventory;
+          salesRef.current = data.sales;
+          setInventory(data.inventory);
+          setSales(data.sales);
+          setCart([]);
+          setSettings((prev) => ({ ...prev, nextBillNo: lastBillNo + 1 }));
+          await sync.finishPairing(snapshot);
+          showToast(`Connected — ${data.inventory.length} items and ${groupBills(data.sales).length} bills from the cloud`);
+        } catch (err) {
+          showToast(`Couldn't connect: ${err.message}`, "error");
+        } finally {
+          setBusy(false);
+        }
+      };
+      if (!hasData) return go();
+      confirm({
+        title: "Replace this laptop's data with the cloud copy?",
+        message: `Once connected, the cloud is the master copy. This laptop's ${inventoryRef.current.length} items and ${salesRef.current.length} sale lines will be replaced by what's in the cloud. A backup file of the current data is downloaded first.`,
+        confirmLabel: "Back up & connect",
+        onConfirm: go,
+      });
+    },
+    [confirm, showToast]
+  );
+
+  const disconnectCloud = useCallback(() => {
+    const { pending: waiting, status } = sync.getState();
+    if (status === "revoked") {
+      // Already cut off by the admin page: keep unsent changes for the next pairing.
+      confirm({
+        title: "Forget this connection?",
+        message: `This laptop was disconnected from the website admin page.${
+          waiting ? ` Its ${waiting} unsent change${waiting === 1 ? "" : "s"} will be sent after you connect again.` : ""
+        } Get a new code to connect again.`,
+        confirmLabel: "Forget connection",
+        onConfirm: async () => {
+          await sync.disconnect({ keepOutbox: true });
+          showToast("Connection forgotten — enter a new code to reconnect");
+        },
+      });
+      return;
+    }
+    confirm({
+      title: "Disconnect from the cloud?",
+      message:
+        (waiting
+          ? `${waiting} change${waiting === 1 ? " hasn't" : "s haven't"} reached the cloud yet and will be lost. `
+          : "") + "Your data stays on this laptop, but it stops syncing. To connect again you'll need a new code from the website admin page.",
+      confirmLabel: "Disconnect",
+      danger: true,
+      onConfirm: async () => {
+        await sync.disconnect();
+        showToast("Disconnected from the cloud");
+      },
+    });
+  }, [confirm, showToast]);
+
   // ---------- Keyboard shortcuts: Ctrl/Cmd + 1..6 ----------
   useEffect(() => {
     const onKey = (e) => {
@@ -158,8 +275,10 @@ export default function Stitchbook() {
       if (originalSku) {
         const finalSku = cleanSku || originalSku;
         if (clash(finalSku)) return "That SKU is already used by another item";
+        if (paired && finalSku !== originalSku) return "SKUs can't be changed while connected to the cloud — add a new item instead";
         const existing = inventory.find((i) => i.sku === originalSku);
-        const item = normalizeItem({ ...form, sku: finalSku, name: "", createdAt: existing?.createdAt });
+        const item = normalizeItem({ ...form, sku: finalSku, name: "", createdAt: existing?.createdAt, held: existing?.held });
+        if (paired && existing) record(itemEditEvents(existing, item));
         setInventory((prev) => prev.map((i) => (i.sku === originalSku ? item : i)));
         if (finalSku !== originalSku) {
           setCart((prev) => prev.map((c) => (c.sku === originalSku ? { ...c, sku: finalSku } : c)));
@@ -170,46 +289,57 @@ export default function Stitchbook() {
       const sku = cleanSku || generateSku(form.type, inventory);
       if (clash(sku)) return "That SKU already exists — use a different one";
       const item = normalizeItem({ ...form, sku, name: "" });
+      if (paired) record([itemAddedEvent(item)]);
       setInventory((prev) => [...prev, item]);
       showToast(`Added ${itemLabel(item)} (${sku})`);
       return null;
     },
-    [inventory, showToast]
+    [inventory, showToast, paired, record]
   );
 
   const deleteItem = useCallback(
     (sku) => {
       confirm({
         title: "Remove item?",
-        message: `Remove ${sku} from inventory? Past sales records won't be affected.`,
+        message: `Remove ${sku} from inventory? Past sales records won't be affected.${paired ? " It's also removed from the cloud, the other laptop and the website." : ""}`,
         confirmLabel: "Remove",
         danger: true,
         onConfirm: () => {
+          if (paired) record([itemArchivedEvent(sku)]);
           setInventory((prev) => prev.filter((i) => i.sku !== sku));
           showToast(`Removed ${sku}`);
         },
       });
     },
-    [confirm, showToast]
+    [confirm, showToast, paired, record]
   );
 
   const deleteAllStock = useCallback(() => {
     confirm({
       title: "Delete all stock?",
-      message: "This removes every item from inventory. Past sales records won't be affected. Consider taking a backup first (Settings & backup).",
+      message: `This removes every item from inventory. Past sales records won't be affected. Consider taking a backup first (Settings & backup).${
+        paired ? " You're connected to the cloud, so every item is also removed from the other laptop and the website." : ""
+      }`,
       confirmLabel: "Delete all stock",
       danger: true,
       onConfirm: () => {
+        if (paired) record(inventoryRef.current.map((i) => itemArchivedEvent(i.sku)));
         setInventory([]);
         setCart([]);
         showToast("All stock deleted");
       },
     });
-  }, [confirm, showToast]);
+  }, [confirm, showToast, paired, record]);
 
-  const adjustStock = useCallback((sku, delta) => {
-    setInventory((prev) => prev.map((i) => (i.sku === sku ? { ...i, quantity: Math.max(0, i.quantity + delta) } : i)));
-  }, []);
+  const adjustStock = useCallback(
+    (sku, delta) => {
+      const current = inventoryRef.current.find((i) => i.sku === sku);
+      const real = current ? Math.max(0, current.quantity + delta) - current.quantity : 0;
+      if (paired && real) record([stockAdjustedEvent(sku, real)]);
+      setInventory((prev) => prev.map((i) => (i.sku === sku ? { ...i, quantity: Math.max(0, i.quantity + delta) } : i)));
+    },
+    [paired, record]
+  );
 
   // rows: array of plain objects already mapped to item fields.
   // Rows whose SKU already exists are treated as a restock (quantity added).
@@ -218,6 +348,7 @@ export default function Stitchbook() {
       let added = 0;
       let restocked = 0;
       const working = [...inventory];
+      const events = [];
       rows.forEach((row) => {
         const sku = str(row.sku);
           const idx = sku ? working.findIndex((i) => i.sku.toLowerCase() === sku.toLowerCase()) : -1;
@@ -229,17 +360,20 @@ export default function Stitchbook() {
               sellingPrice: Number(row.sellingPrice) > 0 ? Number(row.sellingPrice) : cur.sellingPrice,
               costPrice: Number(row.costPrice) > 0 ? Number(row.costPrice) : cur.costPrice,
             };
+            events.push(...itemEditEvents(cur, working[idx]));
             restocked += 1;
             return;
           }
           const item = normalizeItem({ ...row, sku: sku || generateSku(row.type, working) });
         working.push(item);
+        events.push(itemAddedEvent(item));
         added += 1;
       });
+      if (paired) record(events);
       setInventory(working);
       return { added, restocked };
     },
-    [inventory]
+    [inventory, paired, record]
   );
 
   // ---------- Billing ----------
@@ -258,7 +392,8 @@ export default function Stitchbook() {
       const discount = Math.min(Math.max(0, Number(discountAmount) || 0), gross);
       const timestamp = new Date().toISOString();
       const saleId = crypto.randomUUID();
-      const billNo = settings.nextBillNo || 1;
+      const billCounter = settings.nextBillNo || 1;
+      const billNo = paired ? `${syncState.connection.prefix}-${billCounter}` : billCounter;
       const ev = str(eventName) || "Unspecified event";
 
       // Split the bill discount across lines in proportion to their value.
@@ -302,14 +437,23 @@ export default function Stitchbook() {
           return qty ? { ...i, quantity: Math.max(0, i.quantity - qty) } : i;
         })
       );
+      if (paired) record(lines.map(soldEvent));
       setSales((prev) => [...prev, ...lines]);
-      setSettings((prev) => ({ ...prev, nextBillNo: billNo + 1 }));
+      setSettings((prev) => ({ ...prev, nextBillNo: billCounter + 1 }));
       setCart([]);
       const bill = groupBills(lines)[0];
-      showToast(`Bill #${billNo} saved — ${fmt(gross - discount)}`);
+      const heldForWeb = cart.filter((c) => {
+        const item = inventory.find((i) => i.sku === c.sku);
+        return item && item.held > 0 && item.quantity - item.held < c.qty;
+      });
+      if (heldForWeb.length) {
+        showToast(`Bill ${billLabel(billNo)} saved — but ${heldForWeb.map((c) => c.sku).join(", ")} was held by a website order. Check Cloud sync in Settings.`, "error");
+      } else {
+        showToast(`Bill ${billLabel(billNo)} saved — ${fmt(gross - discount)}`);
+      }
       return bill;
     },
-    [cart, inventory, settings.nextBillNo, eventName, showToast]
+    [cart, inventory, settings.nextBillNo, eventName, showToast, paired, syncState.connection, record]
   );
 
   // ---------- Returns & deletions ----------
@@ -320,6 +464,7 @@ export default function Stitchbook() {
       const canReturn = line.qty - (line.returnedQty || 0);
       const n = Math.min(canReturn, Math.max(0, Math.floor(qty)));
       if (n <= 0) return;
+      if (paired) record([returnedEvent(lineId, n)]);
       setSales((prev) =>
         prev.map((s) =>
           s.id === lineId
@@ -330,7 +475,7 @@ export default function Stitchbook() {
       setInventory((prev) => restockFromLine(prev, line, n));
       showToast(`Returned ${n} × ${line.sku} — back in stock`);
     },
-    [sales, showToast]
+    [sales, showToast, paired, record]
   );
 
   const deleteBill = useCallback(
@@ -338,23 +483,28 @@ export default function Stitchbook() {
       const lines = sales.filter((s) => (s.saleId || s.id) === saleId);
       if (!lines.length) return;
       confirm({
-        title: `Delete bill${lines[0].billNo ? ` #${lines[0].billNo}` : ""}?`,
+        title: `Delete bill${lines[0].billNo ? ` ${billLabel(lines[0].billNo)}` : ""}?`,
         message: "This deletes the whole bill (use this for mistakes) and puts every item that wasn't already returned back into stock.",
         confirmLabel: "Delete bill & restock",
         danger: true,
         onConfirm: () => {
+          if (paired) record(lines.map((l) => saleVoidedEvent(l.id)));
           setInventory((prev) => lines.reduce((acc, l) => restockFromLine(acc, l, l.qty - (l.returnedQty || 0)), prev));
           setSales((prev) => prev.filter((s) => (s.saleId || s.id) !== saleId));
           showToast("Bill deleted — stock restored");
         },
       });
     },
-    [sales, confirm, showToast]
+    [sales, confirm, showToast, paired, record]
   );
 
   // ---------- Backup ----------
   const restoreBackup = useCallback(
     (data) => {
+      if (paired) {
+        showToast("Disconnect from the cloud (Settings → Cloud sync) before restoring a backup — the cloud copy would undo it", "error");
+        return;
+      }
       if (!data || !Array.isArray(data.inventory) || !Array.isArray(data.sales)) {
         showToast("That file isn't a Stitchbook backup", "error");
         return;
@@ -373,10 +523,14 @@ export default function Stitchbook() {
         },
       });
     },
-    [confirm, showToast]
+    [confirm, showToast, paired]
   );
 
   const resetAll = useCallback(() => {
+    if (paired) {
+      showToast("Disconnect from the cloud (Settings → Cloud sync) before erasing this laptop's data", "error");
+      return;
+    }
     confirm({
       title: "Reset all data?",
       message: "This clears all inventory, sales and settings. It cannot be undone — take a backup first if you might need the data.",
@@ -390,7 +544,7 @@ export default function Stitchbook() {
         showToast("All data cleared");
       },
     });
-  }, [confirm, showToast]);
+  }, [confirm, showToast, paired]);
 
   const lowStockCount = useMemo(
     () => inventory.filter((i) => i.quantity <= (settings.lowStockThreshold ?? 2)).length,
@@ -450,6 +604,7 @@ export default function Stitchbook() {
           })}
         </nav>
         <div className="space-y-2 px-4 pb-5 text-xs text-indigo-300">
+          <SyncStatus state={syncState} onOpen={() => setView("settings")} onSyncNow={() => sync.syncNow()} />
           {backupStale && (
             <button onClick={() => setView("settings")} className="flex w-full items-start gap-2 rounded-xl bg-amber-500/15 p-3 text-left text-amber-200 hover:bg-amber-500/25">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -475,6 +630,7 @@ export default function Stitchbook() {
               eventName={eventName}
               setEventName={setEventName}
               completeSale={completeSale}
+              billPrefix={syncState.connection?.prefix}
               printReceipt={(bill) => setPrintJob({ kind: "receipt", bill })}
               active={view === "billing"}
             />
@@ -509,7 +665,15 @@ export default function Stitchbook() {
             <LabelsView {...common} queue={labelQueue} setQueue={setLabelQueue} printLabels={(labels, layout) => setPrintJob({ kind: "labels", labels, layout })} />
           )}
           {view === "settings" && (
-            <SettingsView {...common} setSettings={setSettings} restoreBackup={restoreBackup} resetAll={resetAll} />
+            <SettingsView
+              {...common}
+              setSettings={setSettings}
+              restoreBackup={restoreBackup}
+              resetAll={resetAll}
+              syncState={syncState}
+              connectCloud={connectCloud}
+              disconnectCloud={disconnectCloud}
+            />
           )}
         </div>
       </main>

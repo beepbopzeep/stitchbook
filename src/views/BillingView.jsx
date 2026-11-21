@@ -3,8 +3,9 @@ import { Barcode, X, Minus, Plus, ShoppingBag, Printer, CheckCircle2, Trash2, Us
 import { PAYMENT_METHODS, fmt, itemLabel, itemDetail, str, num, groupBills, todayKey, dayKey } from "../lib/helpers.js";
 import { Button, Card, Field, EmptyState } from "../components/ui.jsx";
 import { inputCls, serif } from "../components/styles.js";
+import { billLabel } from "../lib/syncMapping.js";
 
-export default function BillingView({ inventory, sales, cart, setCart, eventName, setEventName, completeSale, printReceipt, settings }) {
+export default function BillingView({ inventory, sales, cart, setCart, eventName, setEventName, completeSale, printReceipt, settings, billPrefix }) {
   const [scan, setScan] = useState("");
   const [scanError, setScanError] = useState("");
   const [discountMode, setDiscountMode] = useState("amount");
@@ -262,7 +263,7 @@ export default function BillingView({ inventory, sales, cart, setCart, eventName
                 <div className="flex items-center gap-3">
                   <CheckCircle2 className="h-8 w-8 text-emerald-600" />
                   <div>
-                    <p className="font-semibold text-emerald-900">Bill #{lastBill.billNo} saved</p>
+                    <p className="font-semibold text-emerald-900">Bill {billLabel(lastBill.billNo)} saved</p>
                     <p className="text-sm text-emerald-800">
                       {fmt(lastBill.net)} · {lastBill.units} piece{lastBill.units === 1 ? "" : "s"} · {lastBill.paymentMethod}
                     </p>
@@ -292,7 +293,7 @@ export default function BillingView({ inventory, sales, cart, setCart, eventName
             <div className="flex items-center justify-between border-b border-stone-100 px-5 py-4">
               <h3 className="text-lg font-semibold" style={serif}>Current bill</h3>
               <div className="flex items-center gap-2">
-                <span className="text-xs text-stone-500">#{settings.nextBillNo || 1}</span>
+                <span className="text-xs text-stone-500">{billLabel(billPrefix ? `${billPrefix}-${settings.nextBillNo || 1}` : settings.nextBillNo || 1)}</span>
                 {cart.length > 0 && (
                   <button onClick={clearCart} className="text-xs text-stone-400 hover:text-rose-600" title="Clear bill">
                     <Trash2 className="h-4 w-4" />

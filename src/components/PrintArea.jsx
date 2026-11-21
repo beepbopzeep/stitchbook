@@ -1,4 +1,5 @@
 import { fmtExact, formatDateTime, lineNet } from "../lib/helpers.js";
+import { billLabel } from "../lib/syncMapping.js";
 import { PriceLabel } from "./Label.jsx";
 
 function Receipt({ bill, settings }) {
@@ -13,7 +14,7 @@ function Receipt({ bill, settings }) {
       </div>
       <div style={{ borderTop: "1px dashed #000", borderBottom: "1px dashed #000", padding: "4px 0", marginBottom: 4 }}>
         <div style={{ display: "flex", justifyContent: "space-between" }}>
-          <span>Bill #{bill.billNo ?? "—"}</span>
+          <span>Bill {billLabel(bill.billNo)}</span>
           <span>{formatDateTime(bill.timestamp)}</span>
         </div>
         <div>{bill.event}</div>
