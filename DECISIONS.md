@@ -40,3 +40,11 @@ Newest at the bottom. Tell me if you want any of these changed.
 - **Website bill numbers** are `WEB-1`, `WEB-2`… and are counted on the server. Laptops use `MAC-`/`WIN-` by platform, and a re-paired laptop continues from its highest number.
 - **Disconnecting a laptop revokes its key but keeps its record and history.** Nothing is deleted.
 - **Hono pinned at 4.13.19, Wrangler at 4.166.0.** I allowed the install scripts of `esbuild` and `workerd` (Wrangler's build and runtime binaries) in `cloud/package.json`.
+
+## Step 3 — import (2026-11-21)
+- **Only the Mac export is imported.** The import refuses to run on a database that already has items or sales, so it can't happen twice.
+- **Stock is imported exactly as it is now.** Your stock levels already account for past sales, so the 13 old sales go in as history and don't reduce stock again. The history log still adds up: each item starts with the stock it had before those sales, and each sale takes it down to today's number. The script checks this for every SKU.
+- **Old sales get the source "import"**, with no bill number (they never had one) and no device. They can still be returned from the app as normal.
+- **Every item starts hidden from the website.** That's 392 items.
+- **The generated SQL holds your business data**, so it is written to `cloud/exports/`, which is git-ignored. I deleted the copies from my test runs.
+- **Shop settings stay on each laptop, not in the cloud.** That covers the shop name, receipt footer, low-stock warning and so on. Sync is only for stock and sales.

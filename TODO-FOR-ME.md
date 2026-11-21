@@ -18,6 +18,9 @@
   2. `npx wrangler d1 create stitchbook`, then tell me it worked. I'll copy the `database_id` it prints into `cloud/wrangler.toml`. The id isn't secret.
   3. `npx wrangler secret put ADMIN_PASSWORD`, and type a long password (12+ characters) when asked. Put it in your password manager, and **don't send it to me**.
   - I'll ask before running the migration on the real database or deploying.
+- [ ] **Import the Mac data into the real cloud database.** Do this after the Cloudflare setup above, and only when I say it's ready. I'll walk you through it. The command will be:
+  `cd ~/stichbook-app/cloud && npm run db:migrate:remote && node scripts/import.mjs "$HOME/Documents/Stitchbook Backups/stitchbook-db-export-2026-11-21_2109.json" --remote`
+  It asks you to type `import` before changing anything, and prints ✅ if every count matches. **Don't bill on the Mac between the export and the import.** If you do, export again first.
 - [ ] Add Razorpay keys as Cloudflare secrets (step 5). Never paste them in chat.
 - [ ] Add GitHub secrets for the nightly backup (step 8).
 - [ ] Test the Windows installer (step 9).
