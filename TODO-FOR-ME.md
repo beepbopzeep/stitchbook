@@ -1,25 +1,33 @@
 # Things I need you to do
 
-## Now — before step 2 starts
-- [x] ~~Export the Mac database~~. Claude did this from a copy of the installed app's data on 2026-11-21. The files are in `~/Documents/Stitchbook Backups/`:
-  - `stitchbook-db-export-2026-11-21_2109.json`: 392 items, 13 sale lines, settings
-  - `stitchbook-indexeddb-folder-2026-11-21_2109.zip`: raw copy of the data folder, including the dev/test copy
-- [ ] **Copy both files somewhere off this Mac** (Google Drive and phone). They contain customer names and phone numbers, so don't put them in git or send them to anyone.
-- [ ] **Windows laptop: zip its data folder as an archive, but don't delete anything.** The Mac data is the master copy. Windows will be overwritten with the cloud data when it's paired in step 4, so there's no need to delete it by hand.
-  1. Close Stitchbook on Windows.
-  2. Press `Win + R`, type `%APPDATA%`, and press Enter.
-  3. Right-click the **`Stitchbook`** folder (and **`stichbook-app`**, if it's there) → *Send to* → *Compressed (zipped) folder*. Keep the zip on Google Drive.
-  4. Until it's paired, **don't record sales on Windows**. Anything sold there wouldn't reach the Mac or the cloud.
+## Done
+- [x] Mac data exported (21 Nov 2026). Backups are in `~/Documents/Stitchbook Backups/`.
+- [x] Website deployed with stall sync (22 Nov 2026). Shoppers still see "Coming soon".
+- [x] Mac data imported into the store (22 Nov 2026). 392 items, all hidden drafts; every SKU was checked against the export.
+- [x] Stitchbook 1.1.0 installed on this Mac. The old 1.0.0 app is in the Trash; empty it once 1.1.0 works.
 
-## Later (I'll add exact steps when we get there)
-- [ ] **Going live (later, I'll walk you through it and ask first at each step):**
-  1. I merge the website branch `stitchbook-sync` into `main` and push. Cloudflare then redeploys alankritha.in automatically. **This changes the live site, so I'll ask before doing it.**
-  2. You open `https://alankritha.in/admin` once. That upgrades the database.
-  3. Run the one-time import of the Mac data. It needs `npx wrangler login` once (a browser login to Cloudflare), then:
-     `cd ~/alankritha && node scripts/import-stitchbook.mjs "$HOME/Documents/Stitchbook Backups/stitchbook-db-export-2026-11-21_2109.json" --remote`
-     It asks you to type `import`, and says whether every count matched. **Don't bill on the Mac between the export and this step** (or export again first).
-  4. Install the new Stitchbook on each laptop, then pair it from Settings → Cloud sync with a code from Admin → Stall sync.
-  - Note: if Cloudflare is set to build **non-production branches**, pushing the branch on its own would run it against the live database. I won't push without asking. Before that, we'll check this setting in Cloudflare (Workers & Pages → alankritha → Settings → Builds).
-- [ ] **Try the sync screens** (optional, any time). It's all local, nothing goes online: ask me to start the local cloud and the app, then pair from Settings → Cloud sync.
-- [ ] **Test the Windows installer (step 9).** After I push (I'll ask first): GitHub → `stichbook-app` repo → Actions → "Build Windows app" → Run workflow. Download the `.exe` from the run's Artifacts, install it on Windows, and pair it.
-- [ ] **Run `TEST-PLAN.md`** once after going live, before a real event.
+## Now
+- [ ] **Pair this Mac.**
+  1. Open `alankritha.in/admin`, go to **Stall sync**, and click **Make a pairing code**.
+  2. Open Stitchbook, go to **Settings & backup → Cloud sync**, enter the code and click **Connect**.
+  3. It asks to replace the laptop's data with the cloud copy. Click **Back up & connect**. A backup file goes to Downloads first.
+  4. You should see **Synced** in the sidebar, with 392 items.
+
+## Next
+- [ ] **Windows laptop** (next session with Claude):
+  1. Zip its old data folder as an archive. Close Stitchbook, press `Win + R`, type `%APPDATA%`, right-click **Stitchbook** → Send to → Compressed (zipped) folder, and keep the zip.
+  2. Install Stitchbook 1.1.0 with the setup `.exe`.
+  3. Pair it the same way as the Mac. It replaces its old data with the cloud copy.
+  - Until then, **don't bill on Windows**.
+- [ ] **Run `TEST-PLAN.md`** once both laptops are paired, before a real event (about 45 minutes).
+- [ ] **Nightly backup secrets.** The backup job is already on GitHub and only needs these.
+  1. Cloudflare dashboard → your profile → **API Tokens** → Create Token → **Create Custom Token**. Name it "D1 backup". Permissions: **Account → D1 → Edit**. Create it and copy the token. **Don't paste it in chat.**
+  2. Copy your **Account ID**, shown on the right of the Workers & Pages overview.
+  3. GitHub → `beepbopzeep/alankritha` → Settings → Secrets and variables → Actions → **New repository secret**: add `CLOUDFLARE_API_TOKEN` (the token) and `CLOUDFLARE_ACCOUNT_ID` (the ID).
+  4. GitHub → Actions → "Nightly database backup" → **Run workflow**, once to check it ends green.
+
+## When you're ready to sell online
+- [ ] For each item you want online: in admin → Products → Draft, add photos and set it to **Active**.
+- [ ] 61 imported items have no website category (frocks, hand-bags, skirts, pants, sets). Set one, or add categories, in the admin.
+- [ ] Razorpay keys go in the website admin (Settings → Payments). Never paste them in chat.
+- [ ] Open the store in admin → Settings → Launch.
