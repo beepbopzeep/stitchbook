@@ -66,7 +66,7 @@ Newest at the bottom. Tell me if you want any of these changed.
 
 ## Design change — one system, inside the website (2026-11-22)
 You chose this after I found that the website already has its own database, checkout, stock holds and admin login.
-- **The sync API now lives in the website** (`alankritha.in/api/stitchbook`). It is on branch `stitchbook-sync` in the website repo; `main` and the live site are untouched. My separate step-2 API in `cloud/` is no longer used. I'll delete it once you OK that.
+- **The sync API now lives in the website** (`alankritha.in/api/stitchbook`). It is on branch `stitchbook-sync` in the website repo; `main` and the live site are untouched. My separate step-2 API (`cloud/`) was deleted on 2026-11-22 with your OK; it's still in git history (commit 2507876).
 - **There is one stock number per size**, the website's own. Each website size has a SKU. Your 392 Stitchbook SKUs become hidden **draft** products, and website products got SKUs `AKW0001`… automatically.
 - **Shared details** (name, colour, border, fabric/cloth, price, size) live on the website product, so an edit on either side shows on both. **Stall-only details** (type, your stall category, print, lot, cost price) are kept separately, and shoppers never see cost price.
 - **Website categories are matched by name.** Any "Kurti…" goes under Kurtas, and "Duppatta"/"Dupatta" under Dupattas. Items with no matching website category stay uncategorised (61 of them: frocks, hand-bags, skirts, pants, sets). You can set them, or add categories, in the admin.

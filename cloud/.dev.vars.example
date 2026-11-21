@@ -1,3 +1,0 @@
-# Copy this file to `.dev.vars` (git-ignored) for local development only.
-# On Cloudflare, set the real value with: npx wrangler secret put ADMIN_PASSWORD
-ADMIN_PASSWORD=change-me-local-only-123
