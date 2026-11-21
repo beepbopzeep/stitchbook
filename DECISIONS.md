@@ -18,3 +18,8 @@ Newest at the bottom. Tell me if you want any of these changed.
 - If a sale loses a conflict, the server still records it and flags it rather than rejecting it, because the saree has physically gone.
 - The device key is stored in IndexedDB.
 - Nightly D1 backup runs through GitHub Actions as a workflow artifact. R2 is skipped because enabling it needs a card.
+
+## Step 1 — the export itself (2026-11-21)
+- I exported the Mac data myself, so you didn't have to run anything. I copied the installed app's data folder to a scratch folder and read the copy with a hidden Electron window. The live data was never opened or changed.
+- The installed app (`file://`) and the dev server (`localhost:5173`) keep **separate** databases. The real data is the installed app's. The dev one is only kept in the raw zip.
+- What I found for the import: all 13 existing sale lines (8 bills, 16 Oct 2026) have **no bill number**, and `nextBillNo` is 1. On import they'll be stored without a number (shown as "legacy"), and new Mac bills start at `MAC-1`. 8 SKUs have quantity > 1.

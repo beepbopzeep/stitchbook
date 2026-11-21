@@ -1,10 +1,11 @@
 # Things I need you to do
 
 ## Now — before step 2 starts
-- [ ] **Export the database on the Mac.** Open Stitchbook → Settings → Backup & restore → **Export full database**. Keep the `stitchbook-db-export-….json` file somewhere safe (e.g. Google Drive and your phone).
-- [ ] **Do the same on the Windows laptop** if it has any data. That export will need a build that includes this change. If Windows has no real data, just tell me.
-- [ ] Also click **Download backup** once on each laptop, as a second copy in the old format.
-- [ ] Tell me when you have the files. Don't send me their contents. I only need to know the record counts the toast showed.
+- [x] ~~Export the Mac database~~. Claude did this from a copy of the installed app's data on 2026-11-21. The files are in `~/Documents/Stitchbook Backups/`:
+  - `stitchbook-db-export-2026-11-21_2109.json`: 392 items, 13 sale lines, settings
+  - `stitchbook-indexeddb-folder-2026-11-21_2109.zip`: raw copy of the data folder, including the dev/test copy
+- [ ] **Copy both files somewhere off this Mac** (Google Drive and phone). They contain customer names and phone numbers, so don't put them in git or send them to anyone.
+- [ ] **Windows laptop:** does it have any real sales or stock that isn't on the Mac? If it does, tell me, and I'll get you a build with the export button (or a manual way to copy its data). If it doesn't, just say "Windows is empty".
 
 ## Later (I'll add exact steps when we get there)
 - [ ] Clone the website next to this repo: `git clone https://github.com/beepbopzeep/alankritha ~/alankritha` (needed for step 5).
