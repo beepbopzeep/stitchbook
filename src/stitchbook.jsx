@@ -26,6 +26,7 @@ import InsightsView from "./views/InsightsView.jsx";
 import LabelsView from "./views/LabelsView.jsx";
 import SettingsView from "./views/SettingsView.jsx";
 import PrintArea from "./components/PrintArea.jsx";
+import PhotoImport from "./components/PhotoImport.jsx";
 
 const NAV = [
   { id: "billing", label: "Bill a sale", icon: Receipt, key: "1" },
@@ -89,6 +90,7 @@ export default function Stitchbook() {
   const [confirmState, setConfirmState] = useState(null);
   const [printJob, setPrintJob] = useState(null);
   const [labelQueue, setLabelQueue] = useState([]);
+  const [photoImportOpen, setPhotoImportOpen] = useState(false);
   const toastTimer = useRef(null);
   const [openedAt] = useState(() => Date.now());
   const cart = useMemo(() => reconcileCart(rawCart, inventory), [rawCart, inventory]);
@@ -385,83 +387,108 @@ export default function Stitchbook() {
   );
 
   // ---------- Billing ----------
-  const completeSale = useCallback(
-    ({ discountAmount, paymentMethod, customerName, customerPhone, note }) => {
-      if (cart.length === 0) return null;
-      // Final stock check
-      for (const line of cart) {
-        const item = inventory.find((i) => i.sku === line.sku);
-        if (!item || item.quantity < line.qty) {
-          showToast(`Not enough stock for ${line.sku}`, "error");
+  // Saves one or more bills. Used by the till (one bill from the cart) and by
+  // "Import sale photos" (many bills at once, with the times the photos were
+  // taken). Each bill: { lines: [cart-style line], discountAmount,
+  // paymentMethod, timestamp?, event?, customerName?, customerPhone?, note? }
+  const recordBills = useCallback(
+    (bills) => {
+      const list = bills.filter((b) => b.lines.length > 0);
+      if (list.length === 0) return [];
+      // Final stock check, across every bill together.
+      const wanted = new Map();
+      list.forEach((b) => b.lines.forEach((l) => wanted.set(l.sku, (wanted.get(l.sku) || 0) + l.qty)));
+      for (const [sku, qty] of wanted) {
+        const item = inventory.find((i) => i.sku === sku);
+        if (!item || item.quantity < qty) {
+          showToast(`Not enough stock for ${sku}`, "error");
           return null;
         }
       }
-      const gross = cart.reduce((s, c) => s + c.unitPrice * c.qty, 0);
-      const discount = Math.min(Math.max(0, Number(discountAmount) || 0), gross);
-      const timestamp = new Date().toISOString();
-      const saleId = crypto.randomUUID();
-      const billCounter = settings.nextBillNo || 1;
-      const billNo = paired ? `${syncState.connection.prefix}-${billCounter}` : billCounter;
-      const ev = str(eventName) || "Unspecified event";
 
-      // Split the bill discount across lines in proportion to their value.
-      let allocated = 0;
-      const lines = cart.map((c, index) => {
-        const lineGross = c.unitPrice * c.qty;
-        let lineDiscount = gross ? Math.round((discount * lineGross * 100) / gross) / 100 : 0;
-        if (index === cart.length - 1) lineDiscount = Math.round((discount - allocated) * 100) / 100;
-        allocated += lineDiscount;
-        return normalizeSale({
-          id: `${saleId}-${index}`,
-          saleId,
-          billNo,
-          timestamp,
-          event: ev,
-          sku: c.sku,
-          name: c.name,
-          category: c.category,
-          type: c.type,
-          cloth: c.cloth,
-          color: c.color,
-          border: c.border,
-          print: c.print,
-          lot: c.lot,
-          size: c.size,
-          qty: c.qty,
-          unitPrice: c.unitPrice,
-          costPrice: c.costPrice,
-          discount: lineDiscount,
-          returnedQty: 0,
-          paymentMethod,
-          customerName: str(customerName),
-          customerPhone: str(customerPhone),
-          note: str(note),
+      const now = new Date().toISOString();
+      let billCounter = settings.nextBillNo || 1;
+      const allLines = [];
+      list.forEach((b) => {
+        const lineItems = b.lines;
+        const gross = lineItems.reduce((s, c) => s + c.unitPrice * c.qty, 0);
+        const discount = Math.min(Math.max(0, Number(b.discountAmount) || 0), gross);
+        const timestamp = b.timestamp || now;
+        const saleId = crypto.randomUUID();
+        const billNo = paired ? `${syncState.connection.prefix}-${billCounter}` : billCounter;
+        billCounter += 1;
+        const ev = str(b.event ?? eventName) || "Unspecified event";
+
+        // Split the bill discount across lines in proportion to their value.
+        let allocated = 0;
+        lineItems.forEach((c, index) => {
+          const lineGross = c.unitPrice * c.qty;
+          let lineDiscount = gross ? Math.round((discount * lineGross * 100) / gross) / 100 : 0;
+          if (index === lineItems.length - 1) lineDiscount = Math.round((discount - allocated) * 100) / 100;
+          allocated += lineDiscount;
+          allLines.push(
+            normalizeSale({
+              id: `${saleId}-${index}`,
+              saleId,
+              billNo,
+              timestamp,
+              event: ev,
+              sku: c.sku,
+              name: c.name,
+              category: c.category,
+              type: c.type,
+              cloth: c.cloth,
+              color: c.color,
+              border: c.border,
+              print: c.print,
+              lot: c.lot,
+              size: c.size,
+              qty: c.qty,
+              unitPrice: c.unitPrice,
+              costPrice: c.costPrice,
+              discount: lineDiscount,
+              returnedQty: 0,
+              paymentMethod: b.paymentMethod,
+              customerName: str(b.customerName),
+              customerPhone: str(b.customerPhone),
+              note: str(b.note),
+            })
+          );
         });
       });
 
-      setInventory((prev) =>
-        prev.map((i) => {
-          const qty = cart.filter((x) => x.sku === i.sku).reduce((s, x) => s + x.qty, 0);
-          return qty ? { ...i, quantity: Math.max(0, i.quantity - qty) } : i;
-        })
-      );
-      if (paired) record(lines.map(soldEvent));
-      setSales((prev) => [...prev, ...lines]);
-      setSettings((prev) => ({ ...prev, nextBillNo: billCounter + 1 }));
+      setInventory((prev) => prev.map((i) => (wanted.has(i.sku) ? { ...i, quantity: Math.max(0, i.quantity - wanted.get(i.sku)) } : i)));
+      if (paired) record(allLines.map(soldEvent));
+      setSales((prev) => [...prev, ...allLines]);
+      setSettings((prev) => ({ ...prev, nextBillNo: billCounter }));
+
+      const heldForWeb = Array.from(wanted).filter(([sku, qty]) => {
+        const item = inventory.find((i) => i.sku === sku);
+        return item && item.held > 0 && item.quantity - item.held < qty;
+      });
+      if (heldForWeb.length) {
+        showToast(`Saved — but ${heldForWeb.map(([sku]) => sku).join(", ")} was held by a website order. Check Cloud sync in Settings.`, "error");
+      }
+      return groupBills(allLines);
+    },
+    [inventory, settings.nextBillNo, eventName, showToast, paired, syncState.connection, record]
+  );
+
+  const completeSale = useCallback(
+    ({ discountAmount, paymentMethod, customerName, customerPhone, note }) => {
+      if (cart.length === 0) return null;
+      const saved = recordBills([{ lines: cart, discountAmount, paymentMethod, customerName, customerPhone, note }]);
+      if (!saved || !saved.length) return null;
       setCart([]);
-      const bill = groupBills(lines)[0];
-      const heldForWeb = cart.filter((c) => {
+      const bill = saved[0];
+      const held = cart.some((c) => {
         const item = inventory.find((i) => i.sku === c.sku);
         return item && item.held > 0 && item.quantity - item.held < c.qty;
       });
-      if (heldForWeb.length) {
-        showToast(`Bill ${billLabel(billNo)} saved — but ${heldForWeb.map((c) => c.sku).join(", ")} was held by a website order. Check Cloud sync in Settings.`, "error");
-      } else {
-        showToast(`Bill ${billLabel(billNo)} saved — ${fmt(gross - discount)}`);
-      }
+      if (!held) showToast(`Bill ${billLabel(bill.billNo)} saved — ${fmt(bill.net)}`);
       return bill;
     },
-    [cart, inventory, settings.nextBillNo, eventName, showToast, paired, syncState.connection, record]
+    [cart, inventory, recordBills, showToast]
   );
 
   // ---------- Returns & deletions ----------
@@ -638,6 +665,7 @@ export default function Stitchbook() {
               eventName={eventName}
               setEventName={setEventName}
               completeSale={completeSale}
+              openPhotoImport={() => setPhotoImportOpen(true)}
               billPrefix={syncState.connection?.prefix}
               printReceipt={(bill) => setPrintJob({ kind: "receipt", bill })}
               active={view === "billing"}
@@ -685,6 +713,17 @@ export default function Stitchbook() {
           )}
         </div>
       </main>
+
+      {photoImportOpen && (
+        <PhotoImport
+          inventory={inventory}
+          sales={sales}
+          settings={settings}
+          eventName={eventName}
+          recordBills={recordBills}
+          onClose={() => setPhotoImportOpen(false)}
+        />
+      )}
 
       <PrintArea job={printJob} settings={settings} inventory={inventory} />
 

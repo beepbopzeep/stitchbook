@@ -25,3 +25,6 @@ dist-ssr
 
 # Electron build output
 release
+
+# OCR engine copied from node_modules by vite.config.js
+public/ocr

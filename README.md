@@ -5,6 +5,7 @@ Inventory, billing and sales insights for a pop-up clothing shop. Runs fully off
 ## What it does
 
 - **Bill a sale** — scan a barcode (any USB/Bluetooth scanner) or search by name, adjust quantity, give a bargain price on a piece, apply a ₹ or % discount, pick Cash / UPI / Card, work out change, and print a receipt. `Ctrl + Enter` completes the sale.
+- **Import sale photos** — for stalls without the laptop: photograph the label of each piece you sell, then at home pick all the photos (Bill a sale → Import sale photos). Each label is read by its barcode, or by the printed SKU if the barcode won't read, entirely offline. Review the list, change the price of anything you discounted (quick −10/20/30% buttons), set Cash/UPI, join pieces into one bill if one customer bought them, and save. Unreadable photos, unknown SKUs, pieces already sold and repeat photos are flagged for you to fix first. Sales are dated when each photo was taken.
 - **Inventory** — add / edit / duplicate items, quick +/- stock, search, filter by any attribute, sort, low-stock and sold-out views, stock value at cost and MRP. Import from Excel (existing SKUs are restocked, not duplicated) and export to Excel.
 - **Sales & returns** — every bill with filters by event, payment and date. Return individual pieces (they go straight back into stock) or delete a mistaken bill.
 - **Insights** — revenue, profit, margin, average bill, day-by-day chart, breakdown by any attribute with sell-through %, lot performance (which lots to buy again), best sellers and slow movers.

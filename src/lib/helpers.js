@@ -66,6 +66,26 @@ export function itemDetail(item) {
   return [item.color, item.border, item.print, item.size].map(str).filter(Boolean).join(" · ");
 }
 
+// A bill line for one piece of an item, at its list price.
+export function cartLine(item) {
+  return {
+    sku: item.sku,
+    name: itemLabel(item),
+    category: item.category,
+    type: item.type,
+    cloth: item.cloth,
+    color: item.color,
+    border: item.border,
+    print: item.print,
+    lot: item.lot,
+    size: item.size,
+    unitPrice: item.sellingPrice,
+    listPrice: item.sellingPrice,
+    costPrice: item.costPrice,
+    qty: 1,
+  };
+}
+
 export function uniqueFieldValues(list, key) {
   return Array.from(new Set(list.map((item) => str(item[key])).filter(Boolean))).sort((a, b) => a.localeCompare(b));
 }

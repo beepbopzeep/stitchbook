@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Barcode, X, Minus, Plus, ShoppingBag, Printer, CheckCircle2, Trash2, User, Phone, MapPin } from "lucide-react";
-import { PAYMENT_METHODS, fmt, itemLabel, itemDetail, str, num, groupBills, todayKey, dayKey } from "../lib/helpers.js";
+import { Barcode, Camera, X, Minus, Plus, ShoppingBag, Printer, CheckCircle2, Trash2, User, Phone, MapPin } from "lucide-react";
+import { PAYMENT_METHODS, cartLine, fmt, itemLabel, itemDetail, str, num, groupBills, todayKey, dayKey } from "../lib/helpers.js";
 import { Button, Card, Field, EmptyState } from "../components/ui.jsx";
 import { inputCls, serif } from "../components/styles.js";
 import { billLabel } from "../lib/syncMapping.js";
 
-export default function BillingView({ inventory, sales, cart, setCart, eventName, setEventName, completeSale, printReceipt, settings, billPrefix }) {
+export default function BillingView({ inventory, sales, cart, setCart, eventName, setEventName, completeSale, printReceipt, settings, billPrefix, openPhotoImport }) {
   const [scan, setScan] = useState("");
   const [scanError, setScanError] = useState("");
   const [discountMode, setDiscountMode] = useState("amount");
@@ -57,25 +57,7 @@ export default function BillingView({ inventory, sales, cart, setCart, eventName
     if (inCart) {
       setCart(cart.map((c) => (c.sku === item.sku ? { ...c, qty: c.qty + 1 } : c)));
     } else {
-      setCart([
-        ...cart,
-        {
-          sku: item.sku,
-          name: itemLabel(item),
-          category: item.category,
-          type: item.type,
-          cloth: item.cloth,
-          color: item.color,
-          border: item.border,
-          print: item.print,
-          lot: item.lot,
-          size: item.size,
-          unitPrice: item.sellingPrice,
-          listPrice: item.sellingPrice,
-          costPrice: item.costPrice,
-          qty: 1,
-        },
-      ]);
+      setCart([...cart, cartLine(item)]);
     }
     setLastBill(null);
     setScanError("");
@@ -161,6 +143,10 @@ export default function BillingView({ inventory, sales, cart, setCart, eventName
           <h2 className="text-2xl font-semibold" style={serif}>Bill a sale</h2>
           <p className="text-sm text-stone-500">Scan a tag or search by name. Press Enter to add, Ctrl + Enter to complete.</p>
         </div>
+        <div className="flex items-end gap-6">
+        <Button variant="secondary" icon={Camera} onClick={openPhotoImport} title="Sold at a stall without the laptop? Import photos of the labels">
+          Import sale photos
+        </Button>
         <div className="flex gap-4 text-right text-sm">
           <div>
             <p className="text-xs text-stone-500">Today</p>
@@ -174,6 +160,7 @@ export default function BillingView({ inventory, sales, cart, setCart, eventName
             <p className="text-xs text-stone-500">Pieces</p>
             <p className="font-semibold" style={serif}>{todayStats.pieces}</p>
           </div>
+        </div>
         </div>
       </div>
 

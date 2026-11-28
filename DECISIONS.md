@@ -85,3 +85,15 @@ You chose this after I found that the website already has its own database, chec
 - **`TEST-PLAN.md` is a hands-on checklist** with fake items (TEST-01, TEST-02) for you to run once after going live.
 - **Nightly backup is a GitHub Actions job in the website repo**, at 03:00 India time, kept 30 days. It covers every table except photos and short-lived login and rate-limit rows. Photos could exceed GitHub's free 500 MB, so for them, Cloudflare's free 7-day Time Travel is the backup. I tested a backup restored into an empty database: all 17 tables matched. Scheduled runs only start once the workflow is on `main`.
 - **The Windows build now runs the tests first**, so a failing test stops the installer. It also now uses Node 24 instead of 22, because 24 is what every test ran on here; I couldn't download Node 22 to check it. The Windows installer build itself isn't tested yet, because it can only run on GitHub.
+
+## Import sale photos (2026-11-28)
+- **You chose photo import with list prices pre-filled**, editable per piece. Option D (a phone billing app) and handwritten prices on the label were discussed and left for later.
+- **Reading is barcode first (ZXing, WebAssembly), then OCR (Tesseract.js) on the printed SKU** only if no barcode matched. OCR text is matched only against SKUs in your inventory, allowing for look-alike characters (O/0, I/1, S/5, B/8). A match that is one character off is shown as a "best guess" that you must confirm.
+- **Everything ships inside the app**: the OCR engine and English data are copied from `node_modules` into `public/ocr` at build time (git-ignored). The installer grows by about 13 MB. Nothing is downloaded; I checked with all network requests blocked.
+- **The security policy now allows `'wasm-unsafe-eval'`** (WebAssembly only, not JavaScript `eval`) and workers from the app's own files. No new outside addresses.
+- **One bill per piece by default.** Tick "Same bill as above" to put a customer's pieces on one bill. A joined bill uses the first piece's payment method.
+- **Sales are dated when the photo was taken** (EXIF). Photos without that (screenshots, WhatsApp copies) use the file's date and say "(file date)".
+- **Blocking until fixed or removed:** unreadable photo, unknown SKU, already sold, more photos than stock, an unconfirmed guess, the same file added twice, and a second photo of a SKU with more than one in stock (you choose "another piece" or remove). A website hold is only a warning, as in normal billing.
+- **HEIC (iPhone default) can't be opened.** Those rows say so and you can still type the SKU. Set iPhone → Settings → Camera → Formats → Most Compatible.
+- **Photos are never stored**, only small thumbnails in memory while reviewing.
+- **Saving goes through the same code as a normal bill** (`recordBills` in `stitchbook.jsx`; the till now uses it too). Bill numbers, stock and cloud sync behave exactly as for a bill made at the till. Each line gets the note "From sale photos".
